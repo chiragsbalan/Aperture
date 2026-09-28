@@ -1354,3 +1354,431 @@ def test_title_activity_ratings_lists_and_missing_title(
         f'/api/v1/movies/{missing_id}/reviews/{uuid.uuid4()}',
     )
     assert missing_reveal.status_code == 404
+
+
+def _comment_count_for_entry(entry_id: str) -> int:
+    async_url = os.environ.get(
+        'DATABASE_URL',
+        'postgresql+asyncpg://aperture:aperture@localhost:5432/aperture',
+    )
+    dsn = async_url.replace('postgresql+asyncpg://', 'postgresql://', 1)
+
+    async def _fetch() -> int:
+        conn = await asyncpg.connect(dsn)
+        try:
+            row = await conn.fetchrow(
+                'SELECT comment_count FROM watch_entries WHERE id = $1',
+                uuid.UUID(entry_id),
+            )
+        finally:
+            await conn.close()
+        assert row is not None
+        return int(row['comment_count'])
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(lambda: asyncio.run(_fetch())).result()
+
+
+def _insert_nested_comment_raw(*, parent_id: str, author_id: str) -> str | None:
+    """Try to insert a depth-2 comment; return error text or None."""
+    from app.core.ids import new_uuid7
+
+    async_url = os.environ.get(
+        'DATABASE_URL',
+        'postgresql+asyncpg://aperture:aperture@localhost:5432/aperture',
+    )
+    dsn = async_url.replace('postgresql+asyncpg://', 'postgresql://', 1)
+
+    async def _insert() -> str | None:
+        conn = await asyncpg.connect(dsn)
+        try:
+            parent = await conn.fetchrow(
+                """
+                SELECT id, watch_entry_id, parent_id
+                FROM review_comments
+                WHERE id = $1
+                """,
+                uuid.UUID(parent_id),
+            )
+            assert parent is not None
+            try:
+                await conn.execute(
+                    """
+                    INSERT INTO review_comments (
+                        id, watch_entry_id, author_user_id, parent_id, body
+                    )
+                    VALUES ($1, $2, $3, $4, $5)
+                    """,
+                    new_uuid7(),
+                    parent['watch_entry_id'],
+                    uuid.UUID(author_id),
+                    parent['id'],
+                    'illegal nest',
+                )
+            except asyncpg.CheckViolationError as exc:
+                return str(exc)
+            except asyncpg.RaiseError as exc:
+                return str(exc)
+            except Exception as exc:
+                return str(exc)
+            return None
+        finally:
+            await conn.close()
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(lambda: asyncio.run(_insert())).result()
+
+
+def _set_watch_entry_comment_count(entry_id: str, count: int) -> None:
+    async_url = os.environ.get(
+        'DATABASE_URL',
+        'postgresql+asyncpg://aperture:aperture@localhost:5432/aperture',
+    )
+    dsn = async_url.replace('postgresql+asyncpg://', 'postgresql://', 1)
+
+    async def _update() -> None:
+        conn = await asyncpg.connect(dsn)
+        try:
+            await conn.execute(
+                'UPDATE watch_entries SET comment_count = $2 WHERE id = $1',
+                uuid.UUID(entry_id),
+                count,
+            )
+        finally:
+            await conn.close()
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(lambda: asyncio.run(_update())).result()
+
+
+def _set_reply_count(comment_id: str, count: int) -> None:
+    async_url = os.environ.get(
+        'DATABASE_URL',
+        'postgresql+asyncpg://aperture:aperture@localhost:5432/aperture',
+    )
+    dsn = async_url.replace('postgresql+asyncpg://', 'postgresql://', 1)
+
+    async def _update() -> None:
+        conn = await asyncpg.connect(dsn)
+        try:
+            await conn.execute(
+                'UPDATE review_comments SET reply_count = $2 WHERE id = $1',
+                uuid.UUID(comment_id),
+                count,
+            )
+        finally:
+            await conn.close()
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(lambda: asyncio.run(_update())).result()
+
+
+def _rename_username(old: str, new: str) -> None:
+    async_url = os.environ.get(
+        'DATABASE_URL',
+        'postgresql+asyncpg://aperture:aperture@localhost:5432/aperture',
+    )
+    dsn = async_url.replace('postgresql+asyncpg://', 'postgresql://', 1)
+
+    async def _update() -> None:
+        conn = await asyncpg.connect(dsn)
+        try:
+            await conn.execute(
+                'UPDATE users SET username = $2 WHERE username = $1',
+                old,
+                new,
+            )
+        finally:
+            await conn.close()
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(lambda: asyncio.run(_update())).result()
+
+
+def _user_id_for_username(username: str) -> str:
+    async_url = os.environ.get(
+        'DATABASE_URL',
+        'postgresql+asyncpg://aperture:aperture@localhost:5432/aperture',
+    )
+    dsn = async_url.replace('postgresql+asyncpg://', 'postgresql://', 1)
+
+    async def _fetch() -> str:
+        conn = await asyncpg.connect(dsn)
+        try:
+            row = await conn.fetchrow(
+                'SELECT id FROM users WHERE username = $1',
+                username,
+            )
+        finally:
+            await conn.close()
+        assert row is not None
+        return str(row['id'])
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(lambda: asyncio.run(_fetch())).result()
+
+
+@pytest.mark.integration
+def test_review_comments_threads_mentions_and_caps(
+    api_client: TestClient,
+    seeded_ids: dict[str, uuid.UUID],
+) -> None:
+    movie_id = str(seeded_ids['movie'])
+    tv_id = str(seeded_ids['tv'])
+    owner_token, owner_name = _register_with_username(api_client, prefix='cmtown')
+    other_token, other_name = _register_with_username(api_client, prefix='cmtoth')
+    stranger_token, _stranger = _register_with_username(api_client, prefix='cmtstr')
+    owner_headers = {'Authorization': f'Bearer {owner_token}'}
+    other_headers = {'Authorization': f'Bearer {other_token}'}
+    stranger_headers = {'Authorization': f'Bearer {stranger_token}'}
+
+    review = api_client.post(
+        '/api/v1/me/watch-entries',
+        headers=owner_headers,
+        json={
+            'type': 'movie',
+            'id': movie_id,
+            'watched_at': '2026-03-01',
+            'note': 'A qualifying review for comments.',
+            'rating': 4.0,
+        },
+    )
+    assert review.status_code == 201, review.text
+    entry_id = review.json()['id']
+    assert _comment_count_for_entry(entry_id) == 0
+
+    guest_write = api_client.post(
+        f'/api/v1/me/watch-entries/{entry_id}/comments',
+        json={'body': 'nope'},
+    )
+    assert guest_write.status_code == 401
+
+    empty = api_client.post(
+        f'/api/v1/me/watch-entries/{entry_id}/comments',
+        headers=other_headers,
+        json={'body': '   '},
+    )
+    assert empty.status_code == 422
+    too_long = api_client.post(
+        f'/api/v1/me/watch-entries/{entry_id}/comments',
+        headers=other_headers,
+        json={'body': 'x' * 501},
+    )
+    assert too_long.status_code == 422
+
+    ineligible = api_client.post(
+        '/api/v1/me/watch-entries',
+        headers=owner_headers,
+        json={
+            'type': 'movie',
+            'id': movie_id,
+            'watched_at': '2026-03-02',
+            'rating': 3.0,
+        },
+    )
+    assert ineligible.status_code == 201
+    ineligible_id = ineligible.json()['id']
+    bad_target = api_client.post(
+        f'/api/v1/me/watch-entries/{ineligible_id}/comments',
+        headers=other_headers,
+        json={'body': 'should 404'},
+    )
+    assert bad_target.status_code == 404
+
+    top = api_client.post(
+        f'/api/v1/me/watch-entries/{entry_id}/comments',
+        headers=other_headers,
+        json={'body': f'Hello @{owner_name} great take.'},
+    )
+    assert top.status_code == 201, top.text
+    top_id = top.json()['id']
+    assert top.json()['reply_count'] == 0
+    assert any(
+        m['username_at_write'] == owner_name and m['username'] == owner_name
+        for m in top.json()['mentions']
+    )
+
+    listed = api_client.get(
+        f'/api/v1/movies/{movie_id}/reviews/{entry_id}/comments',
+    )
+    assert listed.status_code == 200, listed.text
+    assert listed.json()['total'] == 1
+    assert listed.json()['items'][0]['id'] == top_id
+    assert 'next_after_id' not in listed.json()
+
+    wrong_title = api_client.get(
+        f'/api/v1/tv/{tv_id}/reviews/{entry_id}/comments',
+    )
+    assert wrong_title.status_code == 404
+
+    reply = api_client.post(
+        f'/api/v1/me/watch-entries/{entry_id}/comments',
+        headers=owner_headers,
+        json={
+            'body': 'Thanks for watching.',
+            'parent_id': top_id,
+            'reply_to_username': other_name,
+        },
+    )
+    assert reply.status_code == 201, reply.text
+    reply_id = reply.json()['id']
+    assert reply.json()['reply_to']['username'] == other_name
+
+    nested = api_client.post(
+        f'/api/v1/me/watch-entries/{entry_id}/comments',
+        headers=stranger_headers,
+        json={
+            'body': 'Jumping in.',
+            'parent_id': reply_id,
+        },
+    )
+    assert nested.status_code == 201, nested.text
+    assert nested.json()['reply_to']['username'] == owner_name
+
+    replies = api_client.get(
+        f'/api/v1/movies/{movie_id}/reviews/{entry_id}/comments/{top_id}/replies',
+    )
+    assert replies.status_code == 200, replies.text
+    assert replies.json()['total'] == 2
+    reply_ids = [row['id'] for row in replies.json()['items']]
+    assert reply_id in reply_ids
+    assert nested.json()['id'] in reply_ids
+
+    trigger_err = _insert_nested_comment_raw(
+        parent_id=reply_id,
+        author_id=_user_id_for_username(other_name),
+    )
+    assert trigger_err is not None
+    assert 'nested' in trigger_err.lower() or 'check' in trigger_err.lower()
+
+    actual_count = _comment_count_for_entry(entry_id)
+    _set_watch_entry_comment_count(entry_id, 500)
+    review_full = api_client.post(
+        f'/api/v1/me/watch-entries/{entry_id}/comments',
+        headers=other_headers,
+        json={'body': 'over the review cap'},
+    )
+    assert review_full.status_code == 422
+    assert review_full.json()['detail']['code'] == 'review_full'
+    _set_watch_entry_comment_count(entry_id, actual_count)
+
+    _set_reply_count(top_id, 200)
+    thread_full = api_client.post(
+        f'/api/v1/me/watch-entries/{entry_id}/comments',
+        headers=other_headers,
+        json={'body': 'over the thread cap', 'parent_id': top_id},
+    )
+    assert thread_full.status_code == 422
+    assert thread_full.json()['detail']['code'] == 'thread_full'
+    _set_reply_count(top_id, 2)
+
+    window_ids: list[str] = []
+    for index in range(11):
+        created = api_client.post(
+            f'/api/v1/me/watch-entries/{entry_id}/comments',
+            headers=other_headers,
+            json={'body': f'Window comment {index}.'},
+        )
+        assert created.status_code == 201, created.text
+        window_ids.append(created.json()['id'])
+
+    first_page = api_client.get(
+        f'/api/v1/movies/{movie_id}/reviews/{entry_id}/comments',
+        params={'limit': 10},
+    )
+    assert first_page.status_code == 200
+    assert len(first_page.json()['items']) == 10
+    assert first_page.json()['next_after_id']
+    second_page = api_client.get(
+        f'/api/v1/movies/{movie_id}/reviews/{entry_id}/comments',
+        params={
+            'limit': 10,
+            'after_id': first_page.json()['next_after_id'],
+        },
+    )
+    assert second_page.status_code == 200
+    first_ids = {row['id'] for row in first_page.json()['items']}
+    second_ids = {row['id'] for row in second_page.json()['items']}
+    assert first_ids.isdisjoint(second_ids)
+
+    suggest = api_client.get(
+        '/api/v1/users/suggest',
+        headers=other_headers,
+        params={'q': owner_name[:3]},
+    )
+    assert suggest.status_code == 200, suggest.text
+    assert any(item['username'] == owner_name for item in suggest.json()['items'])
+    guest_suggest = api_client.get(
+        '/api/v1/users/suggest',
+        params={'q': owner_name[:3]},
+    )
+    assert guest_suggest.status_code == 401
+
+    cards = api_client.get(f'/api/v1/movies/{movie_id}/reviews')
+    assert cards.status_code == 200
+    card = next(row for row in cards.json()['items'] if row['id'] == entry_id)
+    assert card['comment_count'] == _comment_count_for_entry(entry_id)
+    assert card['comment_count'] >= 14
+
+    stranger_delete = api_client.delete(
+        f'/api/v1/me/watch-entries/{entry_id}/comments/{top_id}',
+        headers=stranger_headers,
+    )
+    assert stranger_delete.status_code == 404
+
+    owner_mod = api_client.delete(
+        f'/api/v1/me/watch-entries/{entry_id}/comments/{top_id}',
+        headers=owner_headers,
+    )
+    assert owner_mod.status_code == 204
+    after_mod = api_client.get(
+        f'/api/v1/movies/{movie_id}/reviews/{entry_id}/comments/{top_id}/replies',
+    )
+    assert after_mod.status_code == 404
+    gone = api_client.get(
+        f'/api/v1/movies/{movie_id}/reviews/{entry_id}/comments',
+    )
+    gone_ids = {row['id'] for row in gone.json()['items']}
+    assert top_id not in gone_ids
+
+    own_comment = api_client.post(
+        f'/api/v1/me/watch-entries/{entry_id}/comments',
+        headers=other_headers,
+        json={'body': 'I will delete this.'},
+    )
+    assert own_comment.status_code == 201
+    own_id = own_comment.json()['id']
+    before = _comment_count_for_entry(entry_id)
+    deleted = api_client.delete(
+        f'/api/v1/me/watch-entries/{entry_id}/comments/{own_id}',
+        headers=other_headers,
+    )
+    assert deleted.status_code == 204
+    assert _comment_count_for_entry(entry_id) == before - 1
+
+    _tagged_token, tagged_name = _register_with_username(
+        api_client,
+        prefix='cmttag',
+    )
+    mention_post = api_client.post(
+        f'/api/v1/me/watch-entries/{entry_id}/comments',
+        headers=other_headers,
+        json={'body': f'see @{tagged_name} later'},
+    )
+    assert mention_post.status_code == 201, mention_post.text
+    renamed = f'r_{uuid.uuid4().hex[:10]}'
+    _rename_username(tagged_name, renamed)
+    after_rename = api_client.get(
+        f'/api/v1/movies/{movie_id}/reviews/{entry_id}/comments',
+        params={'limit': 50},
+    )
+    assert after_rename.status_code == 200
+    mention_row = next(
+        row
+        for row in after_rename.json()['items']
+        if row['id'] == mention_post.json()['id']
+    )
+    assert any(
+        m['username_at_write'] == tagged_name and m['username'] == renamed
+        for m in mention_row['mentions']
+    )

@@ -302,11 +302,20 @@ function ActivityReviewsPanel({
                 viewerUsername={viewerUsername}
                 revealed={revealedIds.has(review.id)}
                 votePending={votePendingId === review.id}
+                titleKind={kind}
+                contentId={contentId}
                 onReveal={(id) => {
                   void handleReveal(id);
                 }}
                 onVote={(id, next) => {
                   void handleVote(id, next);
+                }}
+                onCommentCountChange={(id, next) => {
+                  setItems((current) =>
+                    current.map((row) =>
+                      row.id === id ? { ...row, comment_count: next } : row,
+                    ),
+                  );
                 }}
               />
             </li>

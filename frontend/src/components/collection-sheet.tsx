@@ -44,6 +44,8 @@ interface CollectionSheetProps {
    */
   onDismiss?: () => void;
   children: ReactNode;
+  /** Pinned below the scroll body (comment composer, sticky actions). */
+  footer?: ReactNode;
 }
 
 /**
@@ -59,6 +61,7 @@ export function CollectionSheet({
   onClose,
   onDismiss,
   children,
+  footer,
 }: CollectionSheetProps) {
   const dialogId = useId();
   const titleId = useId();
@@ -237,6 +240,7 @@ export function CollectionSheet({
         tabIndex={-1}
         className={[
           'collection-sheet-panel overlay-surface overlay-panel-motion relative z-[1] w-full max-w-md overflow-hidden outline-none',
+          footer != null ? 'has-footer' : '',
           leaving ? 'is-leaving' : '',
         ]
           .filter(Boolean)
@@ -261,6 +265,9 @@ export function CollectionSheet({
             <div className="py-5">{children}</div>
           </div>
         </div>
+        {footer != null ? (
+          <div className="collection-sheet-footer px-4 py-3">{footer}</div>
+        ) : null}
       </div>
     </div>,
     document.body,

@@ -232,3 +232,17 @@ class UsernameAvailabilityResponse(BaseModel):
     """Live username check result (ADR-0018). Always HTTP 200 after BFF gate."""
 
     status: Literal['available', 'taken', 'invalid']
+
+
+class UserSuggestItem(BaseModel):
+    """One live user for @mention autocomplete (ADR-0020)."""
+
+    username: str
+    display_name: str | None = None
+    avatar_url: str | None = None
+
+
+class UserSuggestResponse(BaseModel):
+    """Prefix matches for signed-in username suggest."""
+
+    items: list[UserSuggestItem]

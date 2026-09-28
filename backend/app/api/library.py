@@ -15,10 +15,13 @@ from app.core.trusted_client import resolve_client_ip
 from app.library import rating_stats as rating_stats_service
 from app.library import service as library_service
 from app.library.rate_limit import (
+    enforce_review_comment_rate_limit,
     enforce_review_vote_rate_limit,
     enforce_watch_entries_contains_rate_limit,
 )
 from app.library.schemas import (
+    CommentResponse,
+    CreateReviewCommentBody,
     CreateWatchEntryBody,
     PatchWatchEntryBody,
     PutReviewVoteBody,
@@ -62,6 +65,16 @@ def _map_library_error(exc: Exception) -> HTTPException | None:
                 'code': 'self_vote_forbidden',
                 'message': 'You cannot vote on your own review.',
             },
+        )
+    if isinstance(exc, library_service.CommentNotFoundError):
+        return HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='Watch entry not found',
+        )
+    if isinstance(exc, library_service.CommentCapError):
+        return HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={'code': exc.code, 'message': exc.message},
         )
     return None
 
@@ -366,3 +379,69 @@ async def put_watch_entry_vote(
         if mapped is not None:
             raise mapped from exc
         raise
+
+
+@router.post(
+    '/me/watch-entries/{entry_id}/comments',
+    response_model=CommentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_watch_entry_comment(
+    entry_id: uuid.UUID,
+    body: CreateReviewCommentBody,
+    identity: CurrentIdentityDep,
+    session: DbSessionDep,
+    settings: SettingsDep,
+) -> CommentResponse:
+    """Post a comment or reply on an eligible public review."""
+    await enforce_review_comment_rate_limit(
+        get_cache(),
+        settings=settings,
+        identity_id=identity.id,
+    )
+    try:
+        return await library_service.create_review_comment(
+            session,
+            identity_id=identity.id,
+            entry_id=entry_id,
+            body=body.body,
+            parent_id=body.parent_id,
+            reply_to_username=body.reply_to_username,
+        )
+    except Exception as exc:
+        mapped = _map_library_error(exc)
+        if mapped is not None:
+            raise mapped from exc
+        raise
+
+
+@router.delete(
+    '/me/watch-entries/{entry_id}/comments/{comment_id}',
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_watch_entry_comment(
+    entry_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    identity: CurrentIdentityDep,
+    session: DbSessionDep,
+    settings: SettingsDep,
+) -> Response:
+    """Delete a comment as the author or the review owner."""
+    await enforce_review_comment_rate_limit(
+        get_cache(),
+        settings=settings,
+        identity_id=identity.id,
+    )
+    try:
+        await library_service.delete_review_comment(
+            session,
+            identity_id=identity.id,
+            entry_id=entry_id,
+            comment_id=comment_id,
+        )
+    except Exception as exc:
+        mapped = _map_library_error(exc)
+        if mapped is not None:
+            raise mapped from exc
+        raise
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

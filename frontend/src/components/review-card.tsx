@@ -1,13 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { ProfileAvatar } from '@/components/profile-avatar';
+import { ReviewCommentsSheet } from '@/components/review-comments-sheet';
 import { StarRating } from '@/components/star-rating';
 import { TitleOverview } from '@/components/title-overview';
 import { TitlePosterLink } from '@/components/title-poster-link';
-import { hrefForLibraryContent } from '@/lib/library';
+import {
+  hrefForLibraryContent,
+  toLibraryContentType,
+  type LibraryContentType,
+} from '@/lib/library';
 import { formatIsoMonthYear } from '@/lib/iso_date';
 import { formatReviewScore, type TitleReview } from '@/lib/reviews';
 
@@ -51,6 +56,25 @@ function ThumbDownIcon({ filled }: { filled: boolean }) {
   );
 }
 
+function CommentIcon() {
+  return (
+    <svg
+      width="28"
+      height="28"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className="h-7 w-7"
+    >
+      <path d="M4.75 5.5h14.5A1.75 1.75 0 0 1 21 7.25v8.5A1.75 1.75 0 0 1 19.25 17.5H8.2L4 21v-3.5H4.75A1.75 1.75 0 0 1 3 15.75v-8.5C3 6.284 3.784 5.5 4.75 5.5z" />
+    </svg>
+  );
+}
+
 function VoteButton({
   label,
   pressed,
@@ -66,7 +90,7 @@ function VoteButton({
   onClick?: () => void;
   children: ReactNode;
 }) {
-  const className = `library-action-icon library-action-vote inline-flex h-11 w-11 items-center justify-center ${
+  const className = `library-action-icon library-action-vote inline-flex h-11 w-11 shrink-0 items-center justify-center ${
     pressed ? 'is-active' : ''
   }`;
   if (href != null) {
@@ -100,8 +124,11 @@ export function ReviewCard({
   revealed,
   showPoster = false,
   votePending = false,
+  titleKind,
+  contentId,
   onReveal,
   onVote,
+  onCommentCountChange,
 }: {
   review: TitleReview;
   signedIn: boolean;
@@ -109,8 +136,11 @@ export function ReviewCard({
   revealed: boolean;
   showPoster?: boolean;
   votePending?: boolean;
+  titleKind?: LibraryContentType;
+  contentId?: string;
   onReveal: (id: string) => void;
   onVote: (id: string, next: 1 | -1 | null) => void;
+  onCommentCountChange?: (id: string, next: number) => void;
 }) {
   const isAuthor =
     viewerUsername != null && viewerUsername === review.author.username;
@@ -123,6 +153,15 @@ export function ReviewCard({
   const disliked = review.viewer_vote === -1;
   const loginHref = '/login';
   const content = review.content;
+  const kind =
+    titleKind ?? (content != null ? toLibraryContentType(content.type) : null);
+  const catalogId = contentId ?? content?.id ?? null;
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentCount, setCommentCount] = useState(review.comment_count ?? 0);
+
+  useEffect(() => {
+    setCommentCount(review.comment_count ?? 0);
+  }, [review.comment_count]);
 
   function handleLike() {
     onVote(review.id, liked ? null : 1);
@@ -142,7 +181,7 @@ export function ReviewCard({
   );
 
   const votesAndScore = (
-    <div className="mt-3 flex items-center gap-1">
+    <div className="review-card-actions mt-3 flex items-center gap-1">
       {isAuthor ? null : (
         <>
           <VoteButton
@@ -168,6 +207,28 @@ export function ReviewCard({
         </>
       )}
       {score}
+      {kind != null && catalogId != null ? (
+        <>
+          <button
+            type="button"
+            className="library-action-icon library-action-comment inline-flex h-11 w-11 shrink-0 items-center justify-center"
+            aria-label={
+              commentCount === 1 ? '1 comment' : `${commentCount} comments`
+            }
+            title="Comments"
+            onClick={() => {
+              setCommentsOpen(true);
+            }}
+          >
+            <span className="library-action-icon-glyph inline-flex">
+              <CommentIcon />
+            </span>
+          </button>
+          <p className="min-w-[1.5rem] text-sm text-muted" aria-hidden>
+            {commentCount}
+          </p>
+        </>
+      ) : null}
     </div>
   );
 
@@ -238,6 +299,30 @@ export function ReviewCard({
       ) : null}
 
       {votesAndScore}
+      {kind != null && catalogId != null ? (
+        <ReviewCommentsSheet
+          open={commentsOpen}
+          kind={kind}
+          contentId={catalogId}
+          entryId={review.id}
+          reviewOwnerUsername={review.author.username}
+          signedIn={signedIn}
+          viewerUsername={viewerUsername}
+          onDismiss={() => {
+            setCommentsOpen(false);
+          }}
+          onClose={() => {
+            setCommentsOpen(false);
+          }}
+          onCountDelta={(delta) => {
+            setCommentCount((current) => {
+              const next = Math.max(0, current + delta);
+              onCommentCountChange?.(review.id, next);
+              return next;
+            });
+          }}
+        />
+      ) : null}
     </article>
   );
 }

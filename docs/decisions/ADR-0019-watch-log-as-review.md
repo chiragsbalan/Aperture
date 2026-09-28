@@ -2,9 +2,10 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-14
-- **Related:** [ADR-0008](ADR-0008-personal-library-lists.md) (diary / `watch_entries`); [ADR-0015](ADR-0015-title-ratings.md) (community title score); [ADR-0009](ADR-0009-public-profiles.md) (public profile tabs)
+- **Related:** [ADR-0008](ADR-0008-personal-library-lists.md) (diary / `watch_entries`); [ADR-0015](ADR-0015-title-ratings.md) (community title score); [ADR-0009](ADR-0009-public-profiles.md) (public profile tabs); [ADR-0020](ADR-0020-review-comments.md) (comments / replies on eligible reviews)
 - **Implements in:** P4.2 — merged on `main` (PR #60)
 - **Amended:** 2026-09-15 — title Activity surface, related tabs, ratings/lists APIs, profile Reviews tab, spoiler tap-to-reveal
+- **Amended:** 2026-09-15 — P4.3 review comments live in [ADR-0020](ADR-0020-review-comments.md)
 - **Does not consume:** ADR-0007 (OpenSearch; still reserved)
 
 ## Context
@@ -92,7 +93,6 @@ Client may keep an in-progress log draft in `sessionStorage` keyed by content re
 
 - Activity-feed **emit** on new reviews / ratings / list adds
 - Follows / followers (counters stay **0**; no follow table)
-- Review **comments** / replies
 
 ## Alternatives considered
 
@@ -109,9 +109,9 @@ Client may keep an in-progress log draft in `sessionStorage` keyed by content re
 - Every non-author viewer needs an explicit reveal (tap → single-review GET, or `include_note_ids`) before spoiler text enters the tree, regardless of spoiler preference.
 - Title Activity consolidates Similar, Reviews, Ratings, and public Lists for a title; dedicated similar shelf URLs redirect there.
 - Follows and profile Activity feed remain out of scope (no table; Activity tab stub).
+- Review eligibility and the no-RSC-cache rule still govern where comments may attach ([ADR-0020](ADR-0020-review-comments.md)).
 
 ## Future evolution
 
-- Review comments / replies
 - Activity-feed emission for new reviews / ratings / list events (profile Activity tab)
 - Permalinks and histograms (title hero stars stay ADR-0015)
