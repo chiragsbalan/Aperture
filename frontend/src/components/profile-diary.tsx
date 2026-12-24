@@ -54,7 +54,7 @@ function initialDiaryState(username: string): LoadState {
   return { status: 'loading' };
 }
 
-/** Profile diary wall — owner can open/edit/delete logs; visitors read-only. */
+/** Profile diary wall — poster opens the title; meta opens the log sheet. */
 export function ProfileDiary({ username }: ProfileDiaryProps) {
   const isOwner = useProfileIsOwner();
   const [state, setState] = useState<LoadState>(() =>
@@ -252,7 +252,7 @@ export function ProfileDiary({ username }: ProfileDiaryProps) {
                     <DiaryEntryCard
                       key={entry.id}
                       entry={entry}
-                      onOpen={isOwner ? openEntry : undefined}
+                      onOpen={openEntry}
                       leaving={leavingIds.has(entry.id)}
                     />
                   ))}
@@ -286,21 +286,20 @@ export function ProfileDiary({ username }: ProfileDiaryProps) {
         </>
       ) : null}
 
-      {isOwner ? (
-        <DiaryEntrySheet
-          entry={selected}
-          open={sheetOpen}
-          onDismiss={() => {
-            setSheetOpen(false);
-          }}
-          onClose={() => {
-            setSheetOpen(false);
-            setSelected(null);
-          }}
-          onUpdated={handleUpdated}
-          onDeleted={handleDeleted}
-        />
-      ) : null}
+      <DiaryEntrySheet
+        entry={selected}
+        open={sheetOpen}
+        canEdit={isOwner}
+        onDismiss={() => {
+          setSheetOpen(false);
+        }}
+        onClose={() => {
+          setSheetOpen(false);
+          setSelected(null);
+        }}
+        onUpdated={handleUpdated}
+        onDeleted={handleDeleted}
+      />
     </section>
   );
 }

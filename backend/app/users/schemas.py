@@ -111,7 +111,25 @@ class PublicProfileResponse(BaseModel):
     website_url: str | None = None
     links: list[ProfileLink] = Field(default_factory=list)
     is_owner: bool = False
+    is_following: bool | None = None
     counts: ProfileCounts = Field(default_factory=ProfileCounts)
+
+
+class FollowPersonItem(BaseModel):
+    """One live person in a followers / following list."""
+
+    id: uuid.UUID
+    username: str
+    display_name: str | None = None
+    avatar_url: str | None = None
+
+
+class FollowPeoplePageResponse(BaseModel):
+    """Keyset page of followers or following."""
+
+    items: list[FollowPersonItem]
+    total: int
+    next_after_id: uuid.UUID | None = None
 
 
 class ProfilePatchRequest(BaseModel):

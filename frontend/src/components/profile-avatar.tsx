@@ -16,7 +16,7 @@ export function ProfileAvatar({
   const initials = initialsFromProfile(displayName, username);
   const sizeClass =
     size === 'lg'
-      ? 'h-20 w-20 text-2xl'
+      ? 'h-full w-full text-3xl sm:text-4xl'
       : size === 'sm'
         ? 'h-10 w-10 text-sm sm:h-11 sm:w-11 sm:text-base'
         : 'h-12 w-12 text-base';

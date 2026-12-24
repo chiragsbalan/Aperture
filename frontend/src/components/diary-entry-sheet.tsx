@@ -27,10 +27,12 @@ interface DiaryEntrySheetProps {
   onClose: () => void;
   onUpdated: (entry: WatchEntry) => void;
   onDeleted: (entryId: string) => void;
+  /** Owner sheets show edit/delete. Visitors get a read-only detail. */
+  canEdit?: boolean;
 }
 
 /**
- * Owner diary log popup: detail (card layout) → edit form or delete confirm.
+ * Diary log popup: detail (card layout). Owners can edit or delete.
  */
 export function DiaryEntrySheet({
   entry,
@@ -39,6 +41,7 @@ export function DiaryEntrySheet({
   onClose,
   onUpdated,
   onDeleted,
+  canEdit = true,
 }: DiaryEntrySheetProps) {
   const formId = useId();
   const [mode, setMode] = useState<SheetMode>('detail');
@@ -64,7 +67,12 @@ export function DiaryEntrySheet({
     setEditContainsSpoilers(entry.contains_spoilers === true);
   }, [open, entry]);
 
-  const title = mode === 'delete' ? 'Delete this diary entry?' : 'Edit log';
+  const title =
+    mode === 'delete'
+      ? 'Delete this diary entry?'
+      : canEdit
+        ? 'Edit log'
+        : (activeEntry?.content.title ?? 'Diary entry');
 
   async function handleSaveEdit(event: FormEvent) {
     event.preventDefault();
@@ -126,34 +134,38 @@ export function DiaryEntrySheet({
       {activeEntry == null ? null : mode === 'detail' ? (
         <div className="space-y-6">
           <DiaryEntryLayout entry={activeEntry} />
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
-              aria-label="Edit diary entry"
-              onClick={() => {
-                setEditDate(activeEntry.watched_at);
-                setEditNote(activeEntry.note ?? '');
-                setEditRating(activeEntry.rating);
-                setEditContainsSpoilers(activeEntry.contains_spoilers === true);
-                setError(null);
-                setMode('edit');
-              }}
-            >
-              <PencilOutlineIcon />
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-danger)] transition hover:bg-[var(--color-danger)]/10 focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
-              aria-label="Delete diary entry"
-              onClick={() => {
-                setError(null);
-                setMode('delete');
-              }}
-            >
-              <TrashOutlineIcon />
-            </button>
-          </div>
+          {canEdit ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
+                aria-label="Edit diary entry"
+                onClick={() => {
+                  setEditDate(activeEntry.watched_at);
+                  setEditNote(activeEntry.note ?? '');
+                  setEditRating(activeEntry.rating);
+                  setEditContainsSpoilers(
+                    activeEntry.contains_spoilers === true,
+                  );
+                  setError(null);
+                  setMode('edit');
+                }}
+              >
+                <PencilOutlineIcon />
+              </button>
+              <button
+                type="button"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-danger)] transition hover:bg-[var(--color-danger)]/10 focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
+                aria-label="Delete diary entry"
+                onClick={() => {
+                  setError(null);
+                  setMode('delete');
+                }}
+              >
+                <TrashOutlineIcon />
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : mode === 'delete' ? (
         <div className="space-y-6">

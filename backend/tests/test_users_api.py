@@ -76,6 +76,7 @@ def test_get_patch_me_and_public_profile(api_client: TestClient) -> None:
     assert body_public['website_url'] is None
     assert body_public['links'] == []
     assert body_public['is_owner'] is False
+    assert body_public['is_following'] is None
     assert body_public['counts'] == {
         'movies': 0,
         'shows': 0,
@@ -89,6 +90,7 @@ def test_get_patch_me_and_public_profile(api_client: TestClient) -> None:
     owner_view = api_client.get(f'/api/v1/users/{username}', headers=headers)
     assert owner_view.status_code == 200
     assert owner_view.json()['is_owner'] is True
+    assert owner_view.json()['is_following'] is None
     assert owner_view.json()['counts'] == body_public['counts']
 
 

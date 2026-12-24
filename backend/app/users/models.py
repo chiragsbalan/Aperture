@@ -6,7 +6,16 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -47,4 +56,45 @@ class User(UuidPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __table_args__ = (
         UniqueConstraint('identity_id', name='uq_users_identity_id'),
         UniqueConstraint('username', name='uq_users_username'),
+    )
+
+
+class Follow(UuidPrimaryKeyMixin, TimestampMixin, Base):
+    """Directed follow edge. Soft-deleted users are purged from this table."""
+
+    __tablename__ = 'follows'
+
+    follower_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(),
+        ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    following_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(),
+        ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            'follower_user_id',
+            'following_user_id',
+            name='uq_follows_follower_following',
+        ),
+        CheckConstraint(
+            'follower_user_id <> following_user_id',
+            name='no_self_follow',
+        ),
+        Index(
+            'ix_follows_following_created',
+            'following_user_id',
+            'created_at',
+            'id',
+        ),
+        Index(
+            'ix_follows_follower_created',
+            'follower_user_id',
+            'created_at',
+            'id',
+        ),
     )

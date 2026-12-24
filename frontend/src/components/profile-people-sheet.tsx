@@ -7,6 +7,7 @@ import { CollectionSheet } from '@/components/collection-sheet';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import type { ProfileCollectionPersonItem } from '@/components/profile-collection';
 import { ListRowsSkeleton } from '@/components/skeleton';
+import { fetchFollowPeople } from '@/lib/follows';
 import {
   apiErrorMessage,
   PROFILE_COLLECTIONS,
@@ -22,6 +23,7 @@ type LoadState =
       status: 'ready';
       items: ProfileCollectionPersonItem[];
       displayName: string;
+      nextAfterId: string | null;
     };
 
 interface ProfilePeopleSheetProps {
@@ -34,9 +36,23 @@ interface ProfilePeopleSheetProps {
   onClose: () => void;
 }
 
+function toPersonItem(item: {
+  id: string;
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+}): ProfileCollectionPersonItem {
+  return {
+    kind: 'person',
+    id: item.id,
+    username: item.username,
+    displayName: item.display_name,
+    avatarUrl: item.avatar_url,
+  };
+}
+
 /**
  * Followers / Following sheet over the profile (no route change).
- * Until pc.6 follow APIs exist, lists are empty (real counts are 0).
  */
 export function ProfilePeopleSheet({
   username,
@@ -47,6 +63,7 @@ export function ProfilePeopleSheet({
 }: ProfilePeopleSheetProps) {
   const meta = PROFILE_COLLECTIONS[collection];
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -77,11 +94,19 @@ export function ProfilePeopleSheet({
         }
         const profile = (await profileRes.json()) as PublicProfile;
         const displayName = profile.display_name?.trim() || profile.username;
-        // TODO(pc.6): fetch real followers/following lists from the API.
+        const page = await fetchFollowPeople(username, collection);
+        if (cancelled) {
+          return;
+        }
+        if (!page.ok) {
+          setState({ status: 'error', message: page.message });
+          return;
+        }
         setState({
           status: 'ready',
-          items: [],
+          items: page.page.items.map(toPersonItem),
           displayName,
+          nextAfterId: page.page.next_after_id ?? null,
         });
       } catch {
         if (!cancelled) {
@@ -98,6 +123,29 @@ export function ProfilePeopleSheet({
       cancelled = true;
     };
   }, [username, collection, open]);
+
+  async function loadMore() {
+    if (state.status !== 'ready' || !state.nextAfterId || loadingMore) {
+      return;
+    }
+    setLoadingMore(true);
+    const page = await fetchFollowPeople(
+      username,
+      collection,
+      state.nextAfterId,
+    );
+    setLoadingMore(false);
+    if (!page.ok) {
+      setState({ status: 'error', message: page.message });
+      return;
+    }
+    setState({
+      status: 'ready',
+      items: [...state.items, ...page.page.items.map(toPersonItem)],
+      displayName: state.displayName,
+      nextAfterId: page.page.next_after_id ?? null,
+    });
+  }
 
   const displayName = state.status === 'ready' ? state.displayName : username;
   const emptyMessage = meta.emptyMessage(displayName);
@@ -156,6 +204,19 @@ export function ProfilePeopleSheet({
             );
           })}
         </ul>
+      ) : null}
+
+      {state.status === 'ready' && state.nextAfterId ? (
+        <button
+          type="button"
+          className="btn btn-lg mt-4"
+          disabled={loadingMore}
+          onClick={() => {
+            void loadMore();
+          }}
+        >
+          {loadingMore ? 'Loading…' : 'Load more'}
+        </button>
       ) : null}
     </CollectionSheet>
   );

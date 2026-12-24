@@ -7,6 +7,7 @@
 - **Amended:** 2026-08-05 (pc.2) — Watchlist/Lists nav; fixed system visibility; diary ratings cross-ref; shared public IP rate-limit bucket
 - **Amended:** 2026-09-15 (P4.2) — profile **Reviews** tab ships; Activity tab still stub; title Activity APIs join public IP bucket
 - **Amended:** 2026-09-15 (P4.3) — title review comment/reply GETs join the public IP bucket ([ADR-0020](ADR-0020-review-comments.md))
+- **Amended:** 2026-12-24 (P4.4) — real follow counters, `is_following`, public followers/following lists ([ADR-0021](ADR-0021-follows.md))
 
 ## Context
 
@@ -25,11 +26,11 @@ P1.4 shipped a minimal public profile (`GET /users/{username}` → username / di
 
 - `GET /api/v1/users/{username}` returns shell + `is_owner` + `counts` (`movies`, `shows`, `followers`, `following`).
 - **Counters assembled in `app.api`** (orchestrating Library for distinct logged titles). Users domain never imports Lists/Library.
-- `movies` / `shows` = distinct diary titles by type; **followers / following stub to 0** until follows ship (pc.6). UI must not show fabricated demo people.
+- `movies` / `shows` = distinct diary titles by type. **P4.4** ([ADR-0021](ADR-0021-follows.md)) returns live `followers` / `following` counts and `is_following`. UI must not show fabricated demo people.
 - `GET /api/v1/users/{username}/watch-entries` — **always public** diary page (includes optional `rating` / `note`). Soft-deleted / missing username → **404**. Owner mutate/list remains on `/api/v1/me/watch-entries` (see [ADR-0008](ADR-0008-personal-library-lists.md)).
 - `GET /api/v1/users/{username}/watchlist` — always-public watchlist page; empty when no system row exists (**no** lazy-create on public read).
 - `GET /api/v1/users/{username}/lists` — custom-list index only (owners see all; visitors see `public`).
-- **Public IP rate-limit bucket** (`users_public_rate_limit_*`, CacheBackend / Redis when available) covers: profile shell, public diary, public watchlist, public lists index, public by-id custom list GETs (`GET /lists/{id}`, `/items`), **and** title Activity GETs (`GET /movies|tv/{id}/reviews`, `/reviews/{entry_id}`, `/reviews/{entry_id}/comments`, `/reviews/{entry_id}/comments/{comment_id}/replies`, `/ratings`, `/lists`) plus `GET /users/{username}/reviews`. Trusted client IP — same pattern as search. Signed-in username suggest (`GET /users/suggest`) uses a dedicated identity bucket, not this IP bucket ([ADR-0020](ADR-0020-review-comments.md)).
+- **Public IP rate-limit bucket** (`users_public_rate_limit_*`, CacheBackend / Redis when available) covers: profile shell, public diary, public watchlist, public lists index, public by-id custom list GETs (`GET /lists/{id}`, `/items`), **and** title Activity GETs (`GET /movies|tv/{id}/reviews`, `/reviews/{entry_id}`, `/reviews/{entry_id}/comments`, `/reviews/{entry_id}/comments/{comment_id}/replies`, `/ratings`, `/lists`) plus `GET /users/{username}/reviews` and **P4.4** `GET /users/{username}/followers|following`. Trusted client IP — same pattern as search. Signed-in username suggest (`GET /users/suggest`) uses a dedicated identity bucket, not this IP bucket ([ADR-0020](ADR-0020-review-comments.md)). Follow writes use a dedicated identity bucket ([ADR-0021](ADR-0021-follows.md)).
 
 ### Frontend
 
@@ -37,7 +38,7 @@ P1.4 shipped a minimal public profile (`GET /users/{username}` → username / di
 - **pc.1** owns the public diary wall (`ProfileDiary` on the profile index): paginated entries with client page + accumulated-view caches (`PUBLIC_DIARY_TTL_MS`), clear-all invalidation on diary mutations and on logout. Owner edit/delete uses shell `is_owner` context (no duplicate profile GET).
 - **pc.2** adds always-public **Watchlist** tab (`/u/{username}/watchlist`) and **Lists** tab (`/u/{username}/lists`). Favorites are never on the public profile (owner-only `/library/favorites`).
 - **P4.2** ([ADR-0019](ADR-0019-watch-log-as-review.md)) ships the **Reviews** tab (`/u/{username}/reviews`): paginated qualifying watch logs (note + rating), same eligibility and spoiler/vote behavior as title reviews. **Activity** tab remains a stub (“No activity yet.”) until a later slice emits feed events.
-- Standalone Movies / Shows collection pages (`/u/{username}/movies|shows`) derive unique titles from the **public** diary for every viewer. Followers/following counters show API zeros until pc.6; sheets stay empty (no demo fixtures).
+- Standalone Movies / Shows collection pages (`/u/{username}/movies|shows`) derive unique titles from the **public** diary for every viewer. **P4.4** loads Followers/Following sheets from the live graph.
 - Account menu: header opens `/u/{username}`; nav is Library + Settings only. Owner Library (`/library/*`) is private workspace only.
 - Owner “Edit profile” → `/settings` (avatar/website/links). Avatar upload/CDN is **[ADR-0014](ADR-0014-avatar-r2-cdn.md)** (R2 + custom domain); until R2 is configured, upload returns 503 and UI stays initials-only.
 - Profile tab content may mount while the shell header is still loading so tab fetches overlap the profile GET.
@@ -62,4 +63,4 @@ P1.4 shipped a minimal public profile (`GET /users/{username}` → username / di
 ## Future evolution
 
 - Location field; richer link types. (Avatar upload / CDN → [ADR-0014](ADR-0014-avatar-r2-cdn.md).)
-- Real followers/following APIs and counters (pc.6).
+- Activity feed events and profile Activity tab (P4.5).

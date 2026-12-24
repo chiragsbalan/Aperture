@@ -1,6 +1,5 @@
 'use client';
 
-import { CatalogPoster } from '@/components/catalog-poster';
 import { StarRating } from '@/components/star-rating';
 import { TitlePosterLink } from '@/components/title-poster-link';
 import { formatDiaryDayLabel } from '@/lib/diary';
@@ -9,8 +8,8 @@ import { hrefForLibraryContent, type WatchEntry } from '@/lib/library';
 interface DiaryEntryCardProps {
   entry: WatchEntry;
   /**
-   * When set (owner diary), poster + meta open the log detail sheet.
-   * Visitors omit this — poster navigates to the title.
+   * When set (owner diary), the meta column opens the log detail sheet.
+   * The poster always navigates to the title page.
    */
   onOpen?: (entry: WatchEntry) => void;
   /** True while this card is animating out after delete. */
@@ -60,39 +59,31 @@ export function DiaryEntryCard({
         .filter(Boolean)
         .join(' ')}
     >
-      {interactive ? (
-        <button
-          type="button"
-          className="flex w-full gap-3 rounded-[var(--radius-sm)] text-left outline-none transition hover:bg-[var(--color-fg)]/[0.03] focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
-          onClick={() => {
-            onOpen(entry);
-          }}
-          aria-label={`Open log for ${titleLabel}`}
-        >
-          <div className="w-16 shrink-0 overflow-hidden sm:w-20">
-            <CatalogPoster
-              url={entry.content.poster_url}
-              alt=""
-              sizes="80px"
-              className="w-full"
-            />
-          </div>
+      <div className="flex gap-3">
+        <TitlePosterLink
+          href={hrefForLibraryContent(entry.content)}
+          contentId={entry.content.id}
+          posterUrl={entry.content.poster_url}
+          posterAlt={`${entry.content.title} poster`}
+          ariaLabel={titleLabel}
+          sizes="80px"
+          className="block w-16 shrink-0 overflow-hidden transition hover:opacity-90 sm:w-20"
+        />
+        {interactive ? (
+          <button
+            type="button"
+            className="min-w-0 flex-1 rounded-[var(--radius-sm)] text-left outline-none transition hover:bg-[var(--color-fg)]/[0.03] focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
+            onClick={() => {
+              onOpen(entry);
+            }}
+            aria-label={`Open log for ${titleLabel}`}
+          >
+            {meta}
+          </button>
+        ) : (
           <div className="min-w-0 flex-1">{meta}</div>
-        </button>
-      ) : (
-        <div className="flex gap-3">
-          <TitlePosterLink
-            href={hrefForLibraryContent(entry.content)}
-            contentId={entry.content.id}
-            posterUrl={entry.content.poster_url}
-            posterAlt={`${entry.content.title} poster`}
-            ariaLabel={titleLabel}
-            sizes="80px"
-            className="block w-16 shrink-0 overflow-hidden transition hover:opacity-90 sm:w-20"
-          />
-          <div className="min-w-0 flex-1">{meta}</div>
-        </div>
-      )}
+        )}
+      </div>
     </li>
   );
 }

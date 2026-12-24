@@ -92,7 +92,7 @@ Client may keep an in-progress log draft in `sessionStorage` keyed by content re
 ### Explicit non-goals (unchanged)
 
 - Activity-feed **emit** on new reviews / ratings / list adds
-- Follows / followers (counters stay **0**; no follow table)
+- Follows / followers (shipped later in P4.4, [ADR-0021](ADR-0021-follows.md))
 
 ## Alternatives considered
 
@@ -108,7 +108,7 @@ Client may keep an in-progress log draft in `sessionStorage` keyed by content re
 - Helpfulness ranking (`popular`) can differ from ADR-0015 title score on the same page.
 - Every non-author viewer needs an explicit reveal (tap → single-review GET, or `include_note_ids`) before spoiler text enters the tree, regardless of spoiler preference.
 - Title Activity consolidates Similar, Reviews, Ratings, and public Lists for a title; dedicated similar shelf URLs redirect there.
-- Follows and profile Activity feed remain out of scope (no table; Activity tab stub).
+- Profile Activity feed remains out of scope for this slice (Activity tab stub). Follows ship in P4.4 ([ADR-0021](ADR-0021-follows.md)).
 - Review eligibility and the no-RSC-cache rule still govern where comments may attach ([ADR-0020](ADR-0020-review-comments.md)).
 
 ## Future evolution

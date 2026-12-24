@@ -5,10 +5,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.users.models import User
+from app.users.models import Follow, User
 from app.users.preferences import DEFAULT_PREFERENCES, PreferencesDict
 
 
@@ -159,3 +159,133 @@ async def update_user_preferences(
     user.preferences = dict(preferences)
     await session.flush()
     return user
+
+
+async def get_follow(
+    session: AsyncSession,
+    *,
+    follower_user_id: uuid.UUID,
+    following_user_id: uuid.UUID,
+) -> Follow | None:
+    """Return the follow edge if it exists."""
+    result = await session.execute(
+        select(Follow).where(
+            Follow.follower_user_id == follower_user_id,
+            Follow.following_user_id == following_user_id,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def insert_follow(
+    session: AsyncSession,
+    *,
+    follower_user_id: uuid.UUID,
+    following_user_id: uuid.UUID,
+) -> Follow:
+    """Insert a follow edge and flush."""
+    row = Follow(
+        follower_user_id=follower_user_id,
+        following_user_id=following_user_id,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def delete_follow(
+    session: AsyncSession,
+    *,
+    follower_user_id: uuid.UUID,
+    following_user_id: uuid.UUID,
+) -> None:
+    """Delete a follow edge if present."""
+    await session.execute(
+        delete(Follow).where(
+            Follow.follower_user_id == follower_user_id,
+            Follow.following_user_id == following_user_id,
+        )
+    )
+    await session.flush()
+
+
+async def purge_follows_for_user(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+) -> None:
+    """Delete every follow edge touching ``user_id`` (account close)."""
+    await session.execute(
+        delete(Follow).where(
+            or_(
+                Follow.follower_user_id == user_id,
+                Follow.following_user_id == user_id,
+            )
+        )
+    )
+    await session.flush()
+
+
+async def count_followers(session: AsyncSession, user_id: uuid.UUID) -> int:
+    """Count live followers of ``user_id``."""
+    result = await session.execute(
+        select(func.count())
+        .select_from(Follow)
+        .join(User, User.id == Follow.follower_user_id)
+        .where(
+            Follow.following_user_id == user_id,
+            User.deleted_at.is_(None),
+            User.username.is_not(None),
+        )
+    )
+    return int(result.scalar_one())
+
+
+async def count_following(session: AsyncSession, user_id: uuid.UUID) -> int:
+    """Count live accounts ``user_id`` follows."""
+    result = await session.execute(
+        select(func.count())
+        .select_from(Follow)
+        .join(User, User.id == Follow.following_user_id)
+        .where(
+            Follow.follower_user_id == user_id,
+            User.deleted_at.is_(None),
+            User.username.is_not(None),
+        )
+    )
+    return int(result.scalar_one())
+
+
+async def list_follow_people(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    followers: bool,
+    after_id: uuid.UUID | None,
+    limit: int,
+) -> list[tuple[Follow, User]]:
+    """Newest-first keyset window of live followers or following."""
+    peer = User.id == (
+        Follow.follower_user_id if followers else Follow.following_user_id
+    )
+    owner_col = Follow.following_user_id if followers else Follow.follower_user_id
+    stmt = (
+        select(Follow, User)
+        .join(User, peer)
+        .where(
+            owner_col == user_id,
+            User.deleted_at.is_(None),
+            User.username.is_not(None),
+        )
+        .order_by(Follow.created_at.desc(), Follow.id.desc())
+        .limit(limit)
+    )
+    if after_id is not None:
+        cursor_created = (
+            select(Follow.created_at).where(Follow.id == after_id).scalar_subquery()
+        )
+        cursor_id = select(Follow.id).where(Follow.id == after_id).scalar_subquery()
+        stmt = stmt.where(
+            tuple_(Follow.created_at, Follow.id) < tuple_(cursor_created, cursor_id)
+        )
+    result = await session.execute(stmt)
+    return [(row[0], row[1]) for row in result.all()]

@@ -63,7 +63,7 @@ Zero-padded four-digit ids match PLAN.md. Accepted ADRs:
 | [ADR-0005](ADR-0005-auth.md) | Auth / sessions (BFF cookies, JWT, Argon2id, email-or-username login, OAuth link rules) |
 | [ADR-0006](ADR-0006-redis-search-staging.md) | Redis at P2; PG FTS → OpenSearch staging |
 | [ADR-0008](ADR-0008-personal-library-lists.md) | Personal library (system + custom lists, newest-first order, diary / ratings / contains) |
-| [ADR-0009](ADR-0009-public-profiles.md) | Public profiles (always-public shell, pc.2 Watchlist/Lists, P4.2 Reviews tab; Activity stub) |
+| [ADR-0009](ADR-0009-public-profiles.md) | Public profiles (always-public shell, pc.2 Watchlist/Lists, P4.2 Reviews tab, P4.4 follows; Activity stub) |
 | [ADR-0010](ADR-0010-guest-landing-home-shell.md) | Guest landing on `/` + signed-in home shell (in-place auth, session matrix) |
 | [ADR-0011](ADR-0011-title-poster-morph.md) | Title poster shared-element morph (`TitleNavPoster` / FLIP) |
 | [ADR-0012](ADR-0012-brand-shell-atmosphere.md) | Purple brand + shell atmosphere (guest mosaic excluded) |
@@ -75,6 +75,7 @@ Zero-padded four-digit ids match PLAN.md. Accepted ADRs:
 | [ADR-0018](ADR-0018-username-availability-check.md) | Protected BFF username live-availability: exact Postgres + optional DIY bloom same slice; reclaim soft-deleted later |
 | [ADR-0019](ADR-0019-watch-log-as-review.md) | Watch-log-as-review + title Activity (Similar/Reviews/Ratings/Lists tabs, APIs, profile Reviews; ADR-0015 title score unchanged) |
 | [ADR-0020](ADR-0020-review-comments.md) | Review comments: two-level threads, mentions, keyset windows of 10 (P4.3) |
+| [ADR-0021](ADR-0021-follows.md) | Follows graph: public network, live counters, Follow button (P4.4) |
 
 Reserved / not yet written: **ADR-0007** — OpenSearch hosting (due at P5 exit per PLAN).
 ## Template

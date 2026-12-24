@@ -106,6 +106,9 @@ class Settings(BaseSettings):
     library_comment_rate_limit_max_writes: int = Field(default=30, ge=1, le=600)
     # Signed-in username prefix suggest (ADR-0020). Identity bucket.
     users_suggest_rate_limit_max: int = Field(default=60, ge=1, le=600)
+    # Follow / unfollow writes (P4.4). Identity bucket.
+    follow_rate_limit_window_seconds: int = Field(default=60, ge=10, le=3600)
+    follow_rate_limit_max_writes: int = Field(default=30, ge=1, le=600)
 
     # Public profile + diary reads (pc.1). Shared IP bucket for shell + watch-entries.
     # Higher than search: shelf pages paginate diary (many GETs per navigation).

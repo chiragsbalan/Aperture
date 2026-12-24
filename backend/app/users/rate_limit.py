@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 _local_rl_fallback = InMemoryCacheBackend()
 _local_availability_rl_fallback = InMemoryCacheBackend()
+_local_follow_rl_fallback = InMemoryCacheBackend()
 _local_suggest_rl_fallback = InMemoryCacheBackend()
 
 
@@ -53,6 +54,10 @@ def _suggest_rl_key(*, identity_id: uuid.UUID) -> str:
     return f'users:rl:suggest:{hash_rate_limit_subject(str(identity_id))}'
 
 
+def _follow_rl_key(*, identity_id: uuid.UUID) -> str:
+    return f'users:rl:follow:id:{hash_rate_limit_subject(str(identity_id))}'
+
+
 def reset_users_public_rate_limit_fallback() -> None:
     """Clear process-local public-profile RL fallback (tests)."""
     run_coro_sync(_local_rl_fallback.clear())
@@ -66,6 +71,11 @@ def reset_avatar_rate_limit_fallback() -> None:
 def reset_username_availability_rate_limit_fallback() -> None:
     """Clear process-local username-availability RL fallback (tests)."""
     run_coro_sync(_local_availability_rl_fallback.clear())
+
+
+def reset_follow_rate_limit_fallback() -> None:
+    """Clear process-local follow-write RL fallback (tests)."""
+    run_coro_sync(_local_follow_rl_fallback.clear())
 
 
 def reset_users_suggest_rate_limit_fallback() -> None:
@@ -169,4 +179,28 @@ async def enforce_users_suggest_rate_limit(
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail='Too many user searches. Try again later.',
+        )
+
+
+async def enforce_follow_write_rate_limit(
+    cache: CacheBackend,
+    *,
+    settings: Settings,
+    identity_id: uuid.UUID,
+) -> None:
+    """Raise 429 when an identity exceeds the follow/unfollow window."""
+    key = _follow_rl_key(identity_id=identity_id)
+    window = settings.follow_rate_limit_window_seconds
+    max_writes = settings.follow_rate_limit_max_writes
+    try:
+        count = await cache.incr(key, ttl_seconds=window)
+    except CacheBackendError:
+        logger.warning(
+            'follow rate limit falling back to process-local counter',
+        )
+        count = await _local_follow_rl_fallback.incr(key, ttl_seconds=window)
+    if count > max_writes:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail='Too many follow updates. Try again later.',
         )

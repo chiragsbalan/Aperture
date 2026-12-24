@@ -430,11 +430,15 @@ export function ProfileHeaderSkeleton() {
   return (
     <div className="mt-8" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">Loading profile…</span>
-      <div className="flex items-start gap-4" aria-hidden>
-        <SkeletonBlock className="h-20 w-20 shrink-0 rounded-full sm:h-24 sm:w-24" />
-        <div className="min-w-0 flex-1 space-y-3 pt-1">
+      <div
+        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6"
+        aria-hidden
+      >
+        <SkeletonBlock className="h-24 w-24 shrink-0 rounded-full sm:h-32 sm:w-32" />
+        <div className="min-w-0 flex-1 space-y-3">
           <SkeletonBlock className="h-7 w-40 rounded-sm sm:w-56" />
           <SkeletonBlock className="h-3 w-28 rounded-sm" />
+          <SkeletonBlock className="h-9 w-20 rounded-sm" />
           <SkeletonBlock className="h-3 w-full max-w-md rounded-sm" />
           <div className="flex flex-wrap gap-4 pt-1">
             <SkeletonBlock className="h-3 w-16 rounded-sm" />

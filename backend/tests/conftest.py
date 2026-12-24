@@ -44,6 +44,7 @@ def _clear_settings_cache() -> Iterator[None]:
     from app.search.rate_limit import reset_search_rate_limit_fallback
     from app.users.bloom import reset_username_bloom
     from app.users.rate_limit import (
+        reset_follow_rate_limit_fallback,
         reset_username_availability_rate_limit_fallback,
         reset_users_public_rate_limit_fallback,
         reset_users_suggest_rate_limit_fallback,
@@ -68,6 +69,7 @@ def _clear_settings_cache() -> Iterator[None]:
     reset_users_public_rate_limit_fallback()
     reset_username_availability_rate_limit_fallback()
     reset_users_suggest_rate_limit_fallback()
+    reset_follow_rate_limit_fallback()
     yield
     get_settings.cache_clear()
     reset_cache()
@@ -88,6 +90,7 @@ def _clear_settings_cache() -> Iterator[None]:
     reset_users_public_rate_limit_fallback()
     reset_username_availability_rate_limit_fallback()
     reset_users_suggest_rate_limit_fallback()
+    reset_follow_rate_limit_fallback()
 
 
 @pytest.fixture

@@ -1,7 +1,9 @@
-import { CatalogPoster } from '@/components/catalog-poster';
+'use client';
+
 import { StarRating } from '@/components/star-rating';
+import { TitlePosterLink } from '@/components/title-poster-link';
 import { formatDiaryDayLabel } from '@/lib/diary';
-import type { WatchEntry } from '@/lib/library';
+import { hrefForLibraryContent, type WatchEntry } from '@/lib/library';
 
 /**
  * Shared diary log layout: poster left, review + day date + stars right.
@@ -9,17 +11,22 @@ import type { WatchEntry } from '@/lib/library';
 export function DiaryEntryLayout({ entry }: { entry: WatchEntry }) {
   const dayLabel = formatDiaryDayLabel(entry.watched_at);
   const hasNote = entry.note != null && entry.note.trim() !== '';
+  const titleLabel =
+    entry.content.year != null
+      ? `${entry.content.title} (${entry.content.year})`
+      : entry.content.title;
 
   return (
     <div className="flex gap-3">
-      <div className="w-16 shrink-0 overflow-hidden sm:w-20">
-        <CatalogPoster
-          url={entry.content.poster_url}
-          alt={`${entry.content.title} poster`}
-          sizes="80px"
-          className="w-full"
-        />
-      </div>
+      <TitlePosterLink
+        href={hrefForLibraryContent(entry.content)}
+        contentId={entry.content.id}
+        posterUrl={entry.content.poster_url}
+        posterAlt={`${entry.content.title} poster`}
+        ariaLabel={titleLabel}
+        sizes="80px"
+        className="block w-16 shrink-0 overflow-hidden transition hover:opacity-90 sm:w-20"
+      />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-foreground">
           {entry.content.title}
