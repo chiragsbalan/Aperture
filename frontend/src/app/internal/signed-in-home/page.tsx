@@ -7,7 +7,11 @@ import {
   SignedInHomeShell,
 } from '@/components/home-shell-views';
 import { refreshCookieName } from '@/lib/auth-cookies';
-import { fetchHomeCatalogRails, fetchLandingPosterUrls } from '@/lib/catalog';
+import {
+  fetchFeaturedMovieBlurb,
+  fetchHomeCatalogRails,
+  fetchLandingPosterUrls,
+} from '@/lib/catalog';
 import { shouldPrefetchHomeRails } from '@/lib/home-shell';
 import { shouldShowSignedInHome } from '@/lib/home-shell.server';
 import { SIGNED_IN_HOME_HEADER } from '@/lib/signed-in-home';
@@ -41,11 +45,15 @@ export default async function SignedInHomePage() {
   if (await shouldShowSignedInHome()) {
     const rails = await (railsPromise ??
       fetchHomeCatalogRails({ forwardClientIp: true }));
+    const featured = rails.inTheatres[0];
+    const featuredBlurb =
+      featured != null ? await fetchFeaturedMovieBlurb(featured.tmdb_id) : null;
     return (
       <SignedInHomeShell
         inTheatres={rails.inTheatres}
         movies={rails.movies}
         shows={rails.shows}
+        featuredBlurb={featuredBlurb}
       />
     );
   }

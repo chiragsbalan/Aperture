@@ -22,6 +22,7 @@ interface GuestLandingHeroProps {
 function MarketingPanel({ onGetStarted }: { onGetStarted: () => void }) {
   return (
     <div className="flex flex-col items-center px-1 text-center">
+      <span className="aperture-iris mb-5 sm:mb-6" aria-hidden />
       <h1 className="type-brand text-foreground">Aperture</h1>
       <p className="mt-3 flex max-w-md flex-col items-center gap-0.5 font-display font-medium text-foreground sm:mt-4 sm:gap-1">
         <span className="text-[length:var(--text-rail)] sm:text-[length:var(--text-subsection)]">

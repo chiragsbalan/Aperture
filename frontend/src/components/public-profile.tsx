@@ -183,7 +183,7 @@ export function PublicProfileView({
   return (
     <div className="text-left">
       {profile && counters ? (
-        <header className="flex flex-col gap-3">
+        <header className="page-head flex flex-col gap-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-8">
             <ProfileAvatar
               username={profile.username}

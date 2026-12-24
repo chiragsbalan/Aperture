@@ -48,7 +48,11 @@ export function PosterGridSkeleton({
 }
 
 /** Horizontal home rail placeholders (3 rails). */
-export function HomeRailsSkeleton() {
+export function HomeRailsSkeleton({
+  featured = false,
+}: {
+  featured?: boolean;
+} = {}) {
   return (
     <div
       className="layout-content layout-shell-pad-top space-y-10 pb-16 sm:space-y-14 sm:pb-24"
@@ -57,6 +61,17 @@ export function HomeRailsSkeleton() {
       aria-busy="true"
     >
       <span className="sr-only">Loading…</span>
+      {featured ? (
+        <div className="home-featured" aria-hidden>
+          <SkeletonPoster className="home-featured-art" />
+          <div className="home-featured-copy">
+            <SkeletonBlock className="h-3 w-28 rounded-sm" />
+            <SkeletonBlock className="mt-2 h-8 w-full max-w-[14rem] rounded-sm sm:h-12 sm:max-w-md" />
+            <SkeletonBlock className="home-featured-year h-3 w-16 rounded-sm" />
+            <SkeletonBlock className="home-featured-tagline h-3 w-36 rounded-sm" />
+          </div>
+        </div>
+      ) : null}
       {Array.from({ length: 3 }, (_, rail) => (
         <section key={rail} className="w-full text-left" aria-hidden>
           <div className="border-b border-[var(--color-border)] pb-2">
@@ -211,6 +226,21 @@ export function LibraryBodySkeleton({
     return <DiaryCardsSkeleton className="mt-10" />;
   }
   return <PosterGridSkeleton />;
+}
+
+/** Sliding library tabs placeholder under the page head. */
+export function LibraryNavSkeleton() {
+  return (
+    <div
+      className="mt-6 flex gap-1 border-b border-[var(--color-border)] pb-2"
+      aria-hidden
+    >
+      <SkeletonBlock className="h-4 w-20 rounded-sm" />
+      <SkeletonBlock className="h-4 w-20 rounded-sm" />
+      <SkeletonBlock className="h-4 w-14 rounded-sm" />
+      <SkeletonBlock className="h-4 w-14 rounded-sm" />
+    </div>
+  );
 }
 
 export function ListRowsSkeleton({

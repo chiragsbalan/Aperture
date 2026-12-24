@@ -230,40 +230,49 @@ export function SearchResults({
   return (
     <div className="space-y-10">
       {titles.length > 0 ? (
-        <ul className="poster-grid">
-          {titles.map((card) => {
-            const ariaLabel =
-              card.year != null ? `${card.title} (${card.year})` : card.title;
-            return (
-              <li key={card.key} className="min-w-0">
-                <TitleNavPoster
-                  contentId={card.contentId}
-                  tmdbId={card.tmdbId}
-                  kind={card.kind}
-                  posterUrl={card.posterUrl}
-                  posterAlt=""
-                  ariaLabel={ariaLabel}
-                  sizes={POSTER_GRID_SIZES}
-                  className="block min-w-0 overflow-hidden transition hover:opacity-90"
-                >
-                  <div className="poster-meta">
-                    <p className="mt-2 truncate font-display text-sm font-medium text-foreground">
-                      {card.title}
-                    </p>
-                    {card.year != null ? (
-                      <p className="truncate text-xs text-muted">{card.year}</p>
-                    ) : null}
-                  </div>
-                </TitleNavPoster>
-              </li>
-            );
-          })}
-        </ul>
+        <section>
+          <div className="section-head">
+            <h2 className="type-section text-foreground">Titles</h2>
+          </div>
+          <ul className="poster-grid mt-4">
+            {titles.map((card) => {
+              const ariaLabel =
+                card.year != null ? `${card.title} (${card.year})` : card.title;
+              return (
+                <li key={card.key} className="min-w-0">
+                  <TitleNavPoster
+                    contentId={card.contentId}
+                    tmdbId={card.tmdbId}
+                    kind={card.kind}
+                    posterUrl={card.posterUrl}
+                    posterAlt=""
+                    ariaLabel={ariaLabel}
+                    sizes={POSTER_GRID_SIZES}
+                    className="block min-w-0 overflow-hidden transition hover:opacity-90"
+                  >
+                    <div className="poster-meta">
+                      <p className="mt-2 truncate font-display text-sm font-medium text-foreground">
+                        {card.title}
+                      </p>
+                      {card.year != null ? (
+                        <p className="truncate text-xs text-muted">
+                          {card.year}
+                        </p>
+                      ) : null}
+                    </div>
+                  </TitleNavPoster>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       ) : null}
 
       {people.length > 0 ? (
-        <section className="space-y-4">
-          <h2 className="type-subsection text-foreground">People</h2>
+        <section>
+          <div className="section-head">
+            <h2 className="type-section text-foreground">People</h2>
+          </div>
           <ul className="divide-y divide-[var(--color-border)]">
             {people.map((hit) => (
               <li key={`${hit.type}:${hit.id}`}>

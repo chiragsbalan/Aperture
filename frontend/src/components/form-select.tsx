@@ -17,7 +17,7 @@ export interface FormSelectOption<T extends string> {
 }
 
 /**
- * Custom listbox — `.overlay-surface` panel (purple/blue atmosphere language).
+ * Custom listbox — `.overlay-surface` panel (shared overlay chrome).
  */
 export function FormSelect<T extends string>({
   id,

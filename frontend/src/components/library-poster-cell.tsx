@@ -83,7 +83,7 @@ export function LibraryPosterCell({
           disabled={removePending}
           aria-label={`Remove ${item.content.title}`}
           aria-busy={removePending}
-          className="absolute right-1 top-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[rgba(12,11,9,0.82)] text-foreground shadow-sm ring-1 ring-[var(--color-border)] transition hover:bg-[var(--color-danger)] hover:text-[var(--color-accent-contrast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] disabled:opacity-40"
+          className="absolute right-1 top-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-bg)_82%,transparent)] text-foreground shadow-sm ring-1 ring-[var(--color-border)] transition hover:bg-[var(--color-danger)] hover:text-[var(--color-accent-contrast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] disabled:opacity-40"
           onClick={() => {
             onRemove?.();
           }}

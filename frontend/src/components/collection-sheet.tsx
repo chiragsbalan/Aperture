@@ -44,6 +44,8 @@ interface CollectionSheetProps {
    */
   onDismiss?: () => void;
   children: ReactNode;
+  /** Pinned below the scroll body (comment composer, sticky actions). */
+  footer?: ReactNode;
 }
 
 /**
@@ -59,6 +61,7 @@ export function CollectionSheet({
   onClose,
   onDismiss,
   children,
+  footer,
 }: CollectionSheetProps) {
   const dialogId = useId();
   const titleId = useId();
@@ -218,7 +221,7 @@ export function CollectionSheet({
     >
       <div
         className={[
-          'search-overlay-backdrop absolute inset-0 bg-[rgba(12,11,9,0.62)] backdrop-blur-[6px]',
+          'search-overlay-backdrop absolute inset-0',
           leaving ? 'is-leaving' : '',
         ]
           .filter(Boolean)
@@ -237,6 +240,7 @@ export function CollectionSheet({
         tabIndex={-1}
         className={[
           'collection-sheet-panel overlay-surface overlay-panel-motion relative z-[1] w-full max-w-md overflow-hidden outline-none',
+          footer != null ? 'has-footer' : '',
           leaving ? 'is-leaving' : '',
         ]
           .filter(Boolean)
@@ -246,7 +250,7 @@ export function CollectionSheet({
         <header className="overlay-header-rule flex items-center px-4 py-3">
           <h1
             id={titleId}
-            className="min-w-0 truncate font-display text-xl font-semibold tracking-tight text-foreground"
+            className="type-section min-w-0 truncate text-foreground"
           >
             {title}
           </h1>
@@ -261,6 +265,9 @@ export function CollectionSheet({
             <div className="py-5">{children}</div>
           </div>
         </div>
+        {footer != null ? (
+          <div className="collection-sheet-footer px-4 py-3">{footer}</div>
+        ) : null}
       </div>
     </div>,
     document.body,

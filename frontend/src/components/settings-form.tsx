@@ -13,6 +13,7 @@ import {
   uploadAvatarFile,
 } from '@/lib/avatar-upload';
 import { useAuth } from '@/components/auth-provider';
+import { FormSelect } from '@/components/form-select';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import { FormSkeleton } from '@/components/skeleton';
 import { useUsernameAvailability } from '@/hooks/use-username-availability';
@@ -326,7 +327,7 @@ export function SettingsForm() {
         ) : null}
 
         <fieldset className="space-y-4" disabled={pending}>
-          <legend className="type-subsection text-foreground">Profile</legend>
+          <legend className="type-section text-foreground">Profile</legend>
 
           <div>
             <p className="text-sm text-muted" id={`${avatarId}-label`}>
@@ -354,7 +355,7 @@ export function SettingsForm() {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-1.5 text-sm text-foreground disabled:opacity-60"
+                    className="btn"
                     disabled={avatarPending || pending}
                     onClick={() => {
                       avatarInputRef.current?.click();
@@ -365,7 +366,7 @@ export function SettingsForm() {
                   {avatarUrl ? (
                     <button
                       type="button"
-                      className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-1.5 text-sm text-muted disabled:opacity-60"
+                      className="btn"
                       disabled={avatarPending || pending}
                       onClick={() => {
                         void onAvatarRemove();
@@ -556,50 +557,51 @@ export function SettingsForm() {
         </fieldset>
 
         <fieldset className="space-y-4" disabled={pending}>
-          <legend className="type-subsection text-foreground">
-            Preferences
-          </legend>
+          <legend className="type-section text-foreground">Preferences</legend>
 
           <div>
-            <label htmlFor={themeId} className="text-sm text-muted">
+            <span id={`${themeId}-label`} className="block text-sm text-muted">
               Theme
-            </label>
-            <select
+            </span>
+            <FormSelect
               id={themeId}
               name="theme"
+              aria-labelledby={`${themeId}-label`}
               value={preferences.theme}
-              onChange={(event) => {
-                const theme = event.target.value as Preferences['theme'];
+              options={[
+                { value: 'system', label: 'System' },
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+              ]}
+              onChange={(theme) => {
                 setPreferences((prev) => ({ ...prev, theme }));
                 applyThemePreference(theme);
               }}
-              className="mt-1 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-transparent px-3 py-2 text-foreground"
-            >
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
+              className="mt-1"
+            />
           </div>
 
           <div>
-            <label htmlFor={spoilersId} className="text-sm text-muted">
+            <span
+              id={`${spoilersId}-label`}
+              className="block text-sm text-muted"
+            >
               Spoilers
-            </label>
-            <select
+            </span>
+            <FormSelect
               id={spoilersId}
               name="spoilers"
+              aria-labelledby={`${spoilersId}-label`}
               value={preferences.spoilers}
-              onChange={(event) => {
-                setPreferences((prev) => ({
-                  ...prev,
-                  spoilers: event.target.value as Preferences['spoilers'],
-                }));
+              options={[
+                { value: 'show', label: 'Show spoilers' },
+                { value: 'hide', label: 'Hide spoilers' },
+              ]}
+              onChange={(spoilers) => {
+                setPreferences((prev) => ({ ...prev, spoilers }));
               }}
-              className="mt-1 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-transparent px-3 py-2 text-foreground"
-            >
-              <option value="show">Show spoilers</option>
-              <option value="hide">Hide spoilers</option>
-            </select>
+              className="mt-1"
+            />
           </div>
 
           <div>

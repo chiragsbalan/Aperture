@@ -36,7 +36,7 @@ export function HomeCatalogRail({
 
   return (
     <section className="w-full text-left" aria-labelledby={headingId}>
-      <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-border)] pb-2">
+      <div className="section-head">
         <div className="min-w-0">
           <HeadingTag id={headingId} className="type-rail text-foreground">
             {title}

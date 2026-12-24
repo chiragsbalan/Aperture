@@ -28,8 +28,10 @@ export function TitleActivityPage({
       <SiteHeader />
       <main id="main-content" className="relative z-[1] w-full">
         <div className="layout-content layout-shell-pad-top pb-16 text-left sm:pb-24">
-          <h1 className="type-page-lg text-foreground">{title}</h1>
-          <p className="mt-2 text-sm text-muted">Activity</p>
+          <div className="page-head">
+            <h1 className="type-page-lg text-foreground">{title}</h1>
+            <p className="mt-2 text-sm text-muted">Activity</p>
+          </div>
           <TitleActivityTabs
             kind={kind}
             contentId={contentId}

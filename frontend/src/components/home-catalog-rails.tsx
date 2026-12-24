@@ -1,5 +1,6 @@
 import { HomeCatalogRail } from '@/components/home-catalog-rail';
-import type { TopMovie } from '@/lib/catalog';
+import { HomeFeaturedTitle } from '@/components/home-featured-title';
+import type { FeaturedMovieBlurb, TopMovie } from '@/lib/catalog';
 import { HOME_CATALOG_RAIL_HEADINGS } from '@/lib/home-shell';
 import { BROWSE_SHELF_ROUTES } from '@/lib/title-shelf';
 
@@ -9,6 +10,9 @@ interface HomeCatalogRailsProps {
   shows: TopMovie[];
   /** Guest landing already has a page h1 — use h2 for the first rail. */
   firstHeadingLevel?: 'h1' | 'h2';
+  /** Signed-in home: featured first Now in theatres title above the rails. */
+  showFeatured?: boolean;
+  featuredBlurb?: FeaturedMovieBlurb | null;
 }
 
 /**
@@ -20,15 +24,26 @@ export function HomeCatalogRails({
   movies,
   shows,
   firstHeadingLevel = 'h1',
+  showFeatured = false,
+  featuredBlurb = null,
 }: HomeCatalogRailsProps) {
   const [theatresHeading, moviesHeading, showsHeading] =
     HOME_CATALOG_RAIL_HEADINGS;
+  const featured = showFeatured ? inTheatres[0] : undefined;
+  const theatresHeadingLevel = featured != null ? 'h2' : firstHeadingLevel;
 
   return (
     <div className="layout-content motion-fade-rise relative z-[1] space-y-12 text-left sm:space-y-16">
+      {featured != null ? (
+        <HomeFeaturedTitle
+          item={featured}
+          blurb={featuredBlurb}
+          headingLevel={firstHeadingLevel}
+        />
+      ) : null}
       <HomeCatalogRail
         headingId="now-in-theatres-heading"
-        headingLevel={firstHeadingLevel}
+        headingLevel={theatresHeadingLevel}
         title={theatresHeading}
         description="Now playing in theatres."
         emptyMessage="Now in theatres is unavailable right now. Try again shortly."

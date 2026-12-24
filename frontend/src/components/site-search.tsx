@@ -269,7 +269,7 @@ export function SiteSearch({ initialQuery = '' }: { initialQuery?: string }) {
           >
             <div
               className={[
-                'search-overlay-backdrop absolute inset-0 bg-[rgba(12,11,9,0.62)] backdrop-blur-[6px]',
+                'search-overlay-backdrop absolute inset-0',
                 isLeaving ? 'is-leaving' : '',
               ]
                 .filter(Boolean)
@@ -294,11 +294,27 @@ export function SiteSearch({ initialQuery = '' }: { initialQuery?: string }) {
               <p id={descriptionId} className="sr-only">
                 Press Escape to close search.
               </p>
-              <form role="search" onSubmit={onSubmit}>
+              <form
+                role="search"
+                onSubmit={onSubmit}
+                className="overlay-surface overflow-hidden"
+              >
+                <div className="overlay-header-rule flex items-center justify-between px-4 py-3">
+                  <p className="header-search-label text-muted">Search</p>
+                  <button
+                    ref={closeButtonRef}
+                    type="button"
+                    onClick={requestDismiss}
+                    aria-label="Close search"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
                 <label htmlFor={inputId} className="sr-only">
                   Search movies, TV, and people
                 </label>
-                <div className="overlay-surface flex items-center gap-3 px-4 py-3">
+                <div className="flex items-center gap-3 px-4 py-3">
                   <SearchIcon className="shrink-0 text-muted" />
                   <input
                     ref={inputRef}
@@ -314,15 +330,6 @@ export function SiteSearch({ initialQuery = '' }: { initialQuery?: string }) {
                     maxLength={100}
                     className="min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-muted outline-none focus-visible:outline-none"
                   />
-                  <button
-                    ref={closeButtonRef}
-                    type="button"
-                    onClick={requestDismiss}
-                    aria-label="Close search"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
-                  >
-                    <CloseIcon />
-                  </button>
                 </div>
               </form>
             </div>
@@ -343,13 +350,14 @@ export function SiteSearch({ initialQuery = '' }: { initialQuery?: string }) {
           clearCloseTimer();
           setPhase('open');
         }}
-        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground sm:h-12 sm:w-12"
+        className="header-search-trigger inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 px-2 text-muted transition-colors hover:text-foreground focus-visible:text-foreground sm:h-12 sm:min-w-12"
         aria-label="Search movies, TV, and people"
         aria-expanded={isVisible}
         aria-controls={isVisible ? dialogId : undefined}
         aria-haspopup="dialog"
       >
-        <SearchIcon className="h-6 w-6 sm:h-7 sm:w-7" />
+        <SearchIcon className="h-5 w-5 sm:hidden" />
+        <span className="header-search-label hidden sm:inline">Search</span>
       </button>
       {overlay}
     </>

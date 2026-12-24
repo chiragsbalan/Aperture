@@ -5,20 +5,14 @@ import { TitlePosterBackMorph } from '@/components/title-poster-back-morph';
 import { TitlePosterFlightAbandon } from '@/components/title-poster-flight-abandon';
 import { SHELL_ATMOSPHERE_RANDOMIZE_SCRIPT } from '@/lib/shell-atmosphere';
 import type { Metadata } from 'next';
-import { Fraunces, Source_Sans_3 } from 'next/font/google';
+import { Outfit } from 'next/font/google';
 import Script from 'next/script';
 import { Suspense } from 'react';
 
 import './globals.css';
 
-const fraunces = Fraunces({
-  variable: '--font-fraunces',
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const sourceSans = Source_Sans_3({
-  variable: '--font-source-sans',
+const outfit = Outfit({
+  variable: '--font-outfit',
   subsets: ['latin'],
   display: 'swap',
 });
@@ -43,7 +37,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="dark"
-      className={`${fraunces.variable} ${sourceSans.variable}`}
+      className={outfit.variable}
       // beforeInteractive shell-atmosphere script sets ``--shell-glow-*`` on
       // ``<html>`` before hydrate; without this React warns on the mismatch.
       suppressHydrationWarning

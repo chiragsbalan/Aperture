@@ -82,7 +82,7 @@ export function TitleShelfView({
 
   return (
     <div className="layout-content motion-fade-rise text-left">
-      <div className="flex items-start justify-between gap-3">
+      <div className="page-head page-head-rule flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="type-page-lg text-foreground">
             {visibility != null ? (

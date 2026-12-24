@@ -128,14 +128,14 @@
     border-color: color-mix(in srgb, var(--color-border) 35%, var(--color-fg));
   }
 
-  /* Solid brand fill — auth submit, guest Sign up. */
+  /* Solid ink fill — auth submit, guest Sign up. */
   .btn-solid {
     border-color: transparent;
     border-radius: var(--radius-md);
-    background-color: var(--color-primary);
+    background-color: var(--color-fg);
     padding: 0.625rem 1rem;
     font-size: var(--text-body);
-    color: var(--color-primary-contrast);
+    color: var(--color-bg);
   }
 
   .btn-solid:hover:not(:disabled):not([aria-disabled='true']) {
@@ -300,6 +300,46 @@
     }
   }
 
+  /* Page title block. Tab strips that follow own the hairline. */
+  .page-head {
+    min-width: 0;
+  }
+
+  .page-head-rule {
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: 0.5rem;
+  }
+
+  .header-search-label {
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: var(--tracking-wider);
+    text-transform: uppercase;
+  }
+
+  .header-search-trigger:focus-visible {
+    outline: none;
+    outline-offset: 0;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .header-search-trigger:focus-visible .header-search-label {
+      text-decoration: underline;
+      text-decoration-color: var(--color-focus);
+      text-underline-offset: 0.3em;
+    }
+  }
+
   /*
    * Navbar clearance — on mobile, same top offset as Library Watchlist for
    * every authenticated / catalog page. Prefer `.layout-shell` on the shell;
@@ -325,30 +365,29 @@
   }
 
   /*
-   * Catalog detail hero (movie / TV / person) — copy left, art right.
+   * Catalog detail hero (movie / TV / person) — art left, copy right.
    * Keep loading shells on the same tracks so the title-poster morph does not shift.
    */
   .catalog-detail-hero {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 6.75rem;
+    grid-template-columns: 6.75rem minmax(0, 1fr);
     column-gap: 1rem;
     row-gap: 1.25rem;
   }
 
   .catalog-detail-hero-art {
-    grid-column-start: 2;
+    grid-column-start: 1;
     grid-row: 1 / span 2;
     width: 100%;
   }
 
   .catalog-detail-hero-heading {
-    grid-column-start: 1;
+    grid-column-start: 2;
     grid-row: 1 / span 2;
     display: flex;
     min-width: 0;
     flex-direction: column;
-    justify-content: center;
-    padding-block: 0.125rem;
+    justify-content: flex-start;
   }
 
   .catalog-detail-hero-body {
@@ -359,23 +398,17 @@
 
   @media (min-width: 640px) {
     .catalog-detail-hero {
-      grid-template-columns: minmax(0, 1fr) 18rem;
+      grid-template-columns: 18rem minmax(0, 1fr);
       column-gap: 3rem;
       row-gap: 0;
     }
 
-    .catalog-detail-hero-art {
-      margin-top: 3rem;
-    }
-
     .catalog-detail-hero-heading {
       grid-row: 1 / span 1;
-      justify-content: flex-start;
-      padding-block: 0;
     }
 
     .catalog-detail-hero-body {
-      grid-column: 1 / span 1;
+      grid-column: 2 / span 1;
       grid-row-start: 2;
       margin-top: 0.25rem;
     }
@@ -397,7 +430,7 @@
 
   /*
    * Shared overlay chrome — account menu, search, CollectionSheet, form
-   * selects, and any popup. Purple + blue wash (page atmosphere language).
+   * selects, and any popup. Flat elevated fill; no colored wash.
    */
   .overlay-surface {
     border: 1px solid var(--color-border);
@@ -405,19 +438,16 @@
     background: var(--overlay-surface-bg);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 28px 90px rgba(0, 0, 0, 0.55);
+    box-shadow: var(--overlay-shadow);
   }
 
-  /* Same frosted fill as `.overlay-surface`, without the floating drop shadow. */
+  /* Same fill as `.overlay-surface`, without the floating drop shadow. */
   .overlay-surface-field {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--overlay-surface-bg);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
   @keyframes input-jiggle {
@@ -466,14 +496,8 @@
     position: absolute;
     inset: auto 0 0;
     height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      var(--overlay-header-glow-purple),
-      var(--overlay-header-glow-blue),
-      transparent
-    );
-    opacity: 0.75;
+    background: var(--color-border);
+    opacity: 1;
   }
 
   /* Custom listbox trigger — field chrome; open panel uses overlay surface. */
@@ -548,7 +572,7 @@
 
   .form-select-option:hover,
   .form-select-option.is-active {
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--color-fg) 8%, transparent);
   }
 
   .form-select-option.is-selected {
@@ -662,7 +686,7 @@
   }
 
   .form-date-nav:hover {
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--color-fg) 8%, transparent);
     color: var(--color-fg);
   }
 
@@ -708,7 +732,7 @@
   }
 
   .form-date-day:hover {
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--color-fg) 8%, transparent);
   }
 
   .form-date-day.is-outside {
@@ -892,6 +916,14 @@
     letter-spacing: var(--tracking-brand);
   }
 
+  .type-wordmark {
+    font-family: var(--font-display);
+    font-size: var(--text-wordmark);
+    font-weight: 600;
+    letter-spacing: var(--tracking-wider);
+    text-transform: uppercase;
+  }
+
   .type-title {
     font-family: var(--font-display);
     font-size: var(--text-title);
@@ -1037,50 +1069,124 @@
   }
 
   /*
-   * Full-page purple + blue dual lobes. Positions / sizes / colour assignment
-   * are randomized per load via ``--shell-glow-*`` (see shell-atmosphere.ts).
-   * Defaults below are only a pre-script fallback.
+   * Flat page field. Glow tokens stay transparent; a light vignette keeps
+   * the bottom edge from going dead-flat.
    */
   .shell-atmosphere {
     background:
-      /* Charcoal sheet on top — darkens the lobes without dulling their hue */
-      linear-gradient(var(--bg-glow-sheet), var(--bg-glow-sheet)),
-      radial-gradient(
-        var(--shell-glow-1-size, 115%) var(--shell-glow-1-size, 115%) at
-          var(--shell-glow-1-x, 18%) var(--shell-glow-1-y, 22%),
-        var(--shell-glow-1-color, var(--bg-glow-purple)),
-        transparent var(--shell-glow-1-stop, 64%)
-      ),
-      radial-gradient(
-        var(--shell-glow-2-size, 115%) var(--shell-glow-2-size, 115%) at
-          var(--shell-glow-2-x, 82%) var(--shell-glow-2-y, 28%),
-        var(--shell-glow-2-color, var(--bg-glow-blue)),
-        transparent var(--shell-glow-2-stop, 62%)
-      ),
-      radial-gradient(
-        var(--shell-glow-3-size, 110%) var(--shell-glow-3-size, 110%) at
-          var(--shell-glow-3-x, 78%) var(--shell-glow-3-y, 82%),
-        var(--shell-glow-3-color, var(--bg-glow-blue)),
-        transparent var(--shell-glow-3-stop, 60%)
-      ),
-      radial-gradient(
-        var(--shell-glow-4-size, 110%) var(--shell-glow-4-size, 110%) at
-          var(--shell-glow-4-x, 20%) var(--shell-glow-4-y, 88%),
-        var(--shell-glow-4-color, var(--bg-glow-purple)),
-        transparent var(--shell-glow-4-stop, 60%)
-      ),
       linear-gradient(180deg, transparent 42%, var(--bg-vignette)),
       var(--color-bg);
   }
 
-  /*
-   * Guest landing / auth shells with ``PosterMosaic``: dial the page glow down
-   * so it does not double-up with the mosaic veil. Non-mosaic pages keep the
-   * stronger ``.shell-atmosphere`` tokens.
-   */
   .shell-atmosphere-mosaic {
-    --bg-glow-purple: rgba(148, 108, 210, 0.16);
-    --bg-glow-blue: rgba(56, 128, 210, 0.14);
+    background: var(--color-bg);
+  }
+
+  /* Camera-iris mark used on the guest landing. */
+  .aperture-iris {
+    display: block;
+    width: 3.25rem;
+    height: 3.25rem;
+    border: 1.5px solid var(--color-fg);
+    border-radius: 50%;
+    box-shadow:
+      inset 0 0 0 0.55rem var(--color-bg),
+      inset 0 0 0 0.7rem var(--color-fg);
+  }
+
+  .home-featured {
+    --home-featured-title-fit: 1;
+    --home-featured-meta-fit: 1;
+    --home-featured-title-size: clamp(
+      var(--text-title),
+      1.15rem + 4.2vw,
+      var(--text-title-at-md)
+    );
+    --home-featured-year-size: clamp(
+      0.75rem,
+      0.62rem + 0.55vw,
+      var(--text-sm)
+    );
+    --home-featured-tagline-size: clamp(
+      var(--text-eyebrow),
+      0.52rem + 0.55vw,
+      var(--text-sm)
+    );
+    display: grid;
+    grid-template-columns: 5.75rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .home-featured-link {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 5.75rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .home-featured-art {
+    width: 100%;
+  }
+
+  .home-featured-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .home-featured-copy .home-featured-kicker {
+    position: relative;
+    top: -0.14em;
+    line-height: 1;
+  }
+
+  .home-featured-heading {
+    font-family: var(--font-display);
+    font-size: calc(
+      var(--home-featured-title-size) * var(--home-featured-title-fit)
+    );
+    font-weight: 600;
+    line-height: var(--leading-title);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .home-featured-copy .home-featured-year {
+    margin-top: 0.5rem;
+    font-size: calc(
+      var(--home-featured-year-size) * var(--home-featured-meta-fit)
+    );
+    line-height: 1;
+  }
+
+  .home-featured-tagline {
+    margin-top: 0.5rem;
+    font-size: calc(
+      var(--home-featured-tagline-size) * var(--home-featured-meta-fit)
+    );
+    line-height: 1.15;
+  }
+
+  @media (min-width: 640px) {
+    .home-featured,
+    .home-featured-link {
+      grid-template-columns: 9.25rem minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+
+    .home-featured {
+      padding-bottom: 1.75rem;
+    }
+
+    .home-featured-tagline {
+      margin-top: 0.75rem;
+    }
   }
 
   /*
@@ -1181,48 +1287,26 @@
   }
 
   /*
-   * Soft wash over the guest poster mosaic — same purple/blue pair as the
-   * shell, at mosaic strength so the tile grid stays readable.
+   * Theme-aware wash over the guest poster mosaic so the tile grid stays
+   * readable in Paper and Night.
    */
   .poster-mosaic-veil {
-    background:
-      radial-gradient(
-        70% 70% at 30% -8%,
-        var(--bg-glow-mosaic-purple),
-        transparent 55%
-      ),
-      radial-gradient(
-        70% 70% at 70% -6%,
-        var(--bg-glow-mosaic-blue),
-        transparent 55%
-      ),
-      linear-gradient(
-        180deg,
-        rgba(12, 11, 9, 0.18) 0%,
-        rgba(12, 11, 9, 0.32) 48%,
-        rgba(12, 11, 9, 0.5) 100%
-      );
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-bg) 12%, transparent) 0%,
+      color-mix(in srgb, var(--color-bg) 28%, transparent) 48%,
+      color-mix(in srgb, var(--color-bg) 48%, transparent) 100%
+    );
   }
 
   @media (min-width: 640px) {
     .poster-mosaic-veil {
-      background:
-        radial-gradient(
-          70% 70% at 30% -8%,
-          var(--bg-glow-mosaic-purple),
-          transparent 55%
-        ),
-        radial-gradient(
-          70% 70% at 70% -6%,
-          var(--bg-glow-mosaic-blue),
-          transparent 55%
-        ),
-        linear-gradient(
-          180deg,
-          rgba(12, 11, 9, 0.14) 0%,
-          rgba(12, 11, 9, 0.28) 48%,
-          rgba(12, 11, 9, 0.45) 100%
-        );
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-bg) 8%, transparent) 0%,
+        color-mix(in srgb, var(--color-bg) 22%, transparent) 48%,
+        color-mix(in srgb, var(--color-bg) 42%, transparent) 100%
+      );
     }
   }
 
@@ -1310,13 +1394,13 @@
    * stays readable on warm/dark or bright poster atmospheres.
    */
   [data-title-contrast='on-dark'] {
-    --color-fg: #f3efe6;
+    --color-fg: #ece6d8;
     --color-fg-muted: #c4bdb0;
-    --color-accent: #9b7ad9;
-    --color-accent-soft: rgba(155, 122, 217, 0.18);
-    --color-border: rgba(243, 239, 230, 0.18);
-    --color-focus: #c4b0f0;
-    --color-bg-elevated: rgba(22, 20, 17, 0.82);
+    --color-accent: #c4a46a;
+    --color-accent-soft: rgba(196, 164, 106, 0.18);
+    --color-border: rgba(236, 230, 216, 0.18);
+    --color-focus: #d4bc8a;
+    --color-bg-elevated: rgba(28, 26, 22, 0.82);
     --color-action-watchlist: #c9b07a;
     --color-action-favorites: #e07a8a;
     --color-action-lists: #6a9ec9;
@@ -1342,13 +1426,13 @@
   }
 
   [data-title-contrast='on-light'] {
-    --color-fg: #1a1712;
+    --color-fg: #1a1714;
     --color-fg-muted: #4d473e;
-    --color-accent: #6b4fa3;
-    --color-accent-soft: rgba(107, 79, 163, 0.14);
-    --color-border: rgba(26, 23, 18, 0.16);
-    --color-focus: #5a3d96;
-    --color-bg-elevated: rgba(255, 253, 248, 0.78);
+    --color-accent: #b42318;
+    --color-accent-soft: rgba(180, 35, 24, 0.12);
+    --color-border: rgba(26, 23, 20, 0.16);
+    --color-focus: #8f1c14;
+    --color-bg-elevated: rgba(243, 238, 230, 0.82);
     --color-action-watchlist: #9a7a3a;
     --color-action-favorites: #c45c6a;
     --color-action-lists: #3d6f94;
@@ -1395,7 +1479,8 @@
   /* Releases list: thumb only, no track/gutter. */
   .catalog-thumb-scroll {
     scrollbar-width: thin;
-    scrollbar-color: rgba(243, 239, 230, 0.35) transparent;
+    scrollbar-color: color-mix(in srgb, var(--color-fg) 35%, transparent)
+      transparent;
   }
 
   .catalog-thumb-scroll::-webkit-scrollbar {
@@ -1408,7 +1493,7 @@
   }
 
   .catalog-thumb-scroll::-webkit-scrollbar-thumb {
-    background: rgba(243, 239, 230, 0.35);
+    background: color-mix(in srgb, var(--color-fg) 35%, transparent);
     border-radius: 999px;
   }
 
@@ -1508,8 +1593,8 @@
     top: 0;
     background: linear-gradient(
       to bottom,
-      rgba(22, 20, 17, 0.72) 0%,
-      rgba(22, 20, 17, 0.32) 55%,
+      color-mix(in srgb, var(--color-bg-elevated) 88%, transparent) 0%,
+      color-mix(in srgb, var(--color-bg-elevated) 42%, transparent) 55%,
       transparent 100%
     );
   }
@@ -1518,8 +1603,8 @@
     bottom: 0;
     background: linear-gradient(
       to top,
-      rgba(22, 20, 17, 0.72) 0%,
-      rgba(22, 20, 17, 0.32) 55%,
+      color-mix(in srgb, var(--color-bg-elevated) 88%, transparent) 0%,
+      color-mix(in srgb, var(--color-bg-elevated) 42%, transparent) 55%,
       transparent 100%
     );
   }
@@ -1677,6 +1762,16 @@
     --library-action-color: var(--color-action-vote);
   }
 
+  .library-action-comment {
+    --library-action-color: var(--color-accent);
+  }
+
+  /* Review votes sit over title atmosphere; muted stroke disappears on
+     bright backdrops (e.g. 28 Weeks Later). Rest state matches body copy. */
+  .review-card-actions .library-action-icon {
+    color: var(--color-fg);
+  }
+
   .review-spoiler-gate {
     display: block;
     width: 100%;
@@ -1719,7 +1814,7 @@
 
   /* Account menu: dropdown from profile icon. */
   .account-menu-backdrop {
-    background: rgba(12, 11, 9, 0.5);
+    background: var(--overlay-backdrop);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
     animation: search-backdrop-in var(--duration-med) var(--ease-out) both;
@@ -1747,6 +1842,9 @@
 
   /* Search overlay: soft veil + springy bar (enter / exit). */
   .search-overlay-backdrop {
+    background: var(--overlay-backdrop);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     animation: search-backdrop-in var(--duration-med) var(--ease-out) both;
   }
 
@@ -1764,6 +1862,10 @@
     grid-template-rows: auto minmax(0, 1fr);
     max-height: min(85dvh, 52rem);
     min-height: 0;
+  }
+
+  .collection-sheet-panel.has-footer {
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
   .collection-sheet-body {

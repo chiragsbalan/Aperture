@@ -264,8 +264,8 @@ export function TitleAtmosphere({
       // Re-bind ``color`` to the local token so inheritance does not keep the
       // app-theme computed color from ``body`` (light fg stays black otherwise).
       // ``svh`` (not ``dvh``): mobile URL-bar show/hide must not resize the page.
-      // Keep the purple wash under the poster. Without it the title page is
-      // just ``#0c0b09`` until the backdrop finishes loading.
+      // Keep the theme field under the poster until the backdrop finishes
+      // loading.
       className="shell-atmosphere relative min-h-svh text-foreground"
     >
       {backdropUrl && !outgoingHold ? (

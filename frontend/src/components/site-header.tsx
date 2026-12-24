@@ -59,7 +59,7 @@ export function SiteHeader() {
       <Link
         href="/"
         onClick={onBrandClick}
-        className="type-page shrink-0 text-foreground"
+        className="type-wordmark shrink-0 text-foreground"
       >
         Aperture
       </Link>

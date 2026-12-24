@@ -18,8 +18,10 @@ export default function SettingsPage() {
         id="main-content"
         className="layout-content motion-fade-rise relative z-[1]"
       >
-        <h1 className="type-page-lg text-foreground">Settings</h1>
-        <p className="mt-2 text-muted">Edit your profile and preferences.</p>
+        <div className="page-head page-head-rule">
+          <h1 className="type-page-lg text-foreground">Settings</h1>
+          <p className="mt-2 text-muted">Edit your profile and preferences.</p>
+        </div>
         <SettingsForm />
       </main>
     </div>

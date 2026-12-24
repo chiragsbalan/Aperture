@@ -489,8 +489,8 @@ export function AuthForm({
 
   return (
     <div className="w-full max-w-md">
-      <h1 className="type-page text-foreground">{title}</h1>
-      <p className="mt-1.5 text-sm text-muted sm:mt-2 sm:text-base">
+      <h1 className="type-page-lg text-foreground">{title}</h1>
+      <p className="mt-2 text-sm text-muted sm:text-base">
         {isSignup
           ? 'Join to track and rediscover what you watch.'
           : 'Sign in to your library.'}

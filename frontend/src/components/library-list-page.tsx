@@ -247,8 +247,13 @@ export function LibraryListPage({
 
   return (
     <div className="layout-content motion-fade-rise text-left">
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="type-page-lg text-foreground">{title}</h1>
+      <div className="page-head flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="type-page-lg text-foreground">{title}</h1>
+          <p className="mt-2 text-muted">
+            Your personal {kind === 'watchlist' ? 'queue' : 'favorites'}.
+          </p>
+        </div>
         {state.status === 'ready' && state.total > 0 ? (
           <button
             type="button"
@@ -263,9 +268,6 @@ export function LibraryListPage({
           </button>
         ) : null}
       </div>
-      <p className="mt-2 text-muted">
-        Your personal {kind === 'watchlist' ? 'queue' : 'favorites'}.
-      </p>
       <LibraryNav />
 
       {state.status === 'loading' ? (

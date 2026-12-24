@@ -96,8 +96,9 @@ export function estimateDetailHeroRect(): Rect {
   const sm = window.matchMedia('(min-width: 640px)').matches;
   const posterW = (sm ? 18 : 6.75) * rootFs;
   const posterH = posterW * 1.5;
-  // Absolute header; content uses .layout-shell-pad-top and poster sm:mt-12.
-  const top = (sm ? 7 : 6) * rootFs + (sm ? 3 : 0) * rootFs;
+  // Absolute header; content uses .layout-shell-pad-top. Poster top matches
+  // the heading on both mobile and desktop.
+  const top = (sm ? 7 : 6) * rootFs;
 
   // Prefer the real content column — geometric centering can be ~½ scrollbar
   // off from ``.layout-content`` even with clientWidth.
