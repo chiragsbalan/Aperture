@@ -1,0 +1,59 @@
+# Homelab production deploy. Runs only after CI succeeds on a push to main,
+# or when a maintainer starts it by hand. Never trigger this on pull_request:
+# the repository is public, and this job runs on the self-hosted CT 108 runner.
+name: Deploy production
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository
+      )
+    runs-on: [self-hosted, linux, x64, aperture-ct108]
+    timeout-minutes: 45
+    steps:
+      - name: Deploy main to aperture-prod
+        env:
+          APERTURE_PROD_DIR: /home/chirag/aperture-prod
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          cd "$APERTURE_PROD_DIR"
+          test -f .env
+          git fetch origin main
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            DEPLOY_SHA="$(git rev-parse origin/main)"
+          fi
+          if ! git merge-base --is-ancestor "$DEPLOY_SHA" origin/main; then
+            echo "Refusing to deploy $DEPLOY_SHA because it is not on origin/main" >&2
+            exit 1
+          fi
+          if [[ "$DEPLOY_SHA" != "$(git rev-parse origin/main)" ]]; then
+            echo "Skipping $DEPLOY_SHA because origin/main has moved"
+            exit 0
+          fi
+          # First run after this workflow lands: the deploy script is not on
+          # the host checkout yet. Check out the CI-tested main SHA first.
+          git reset --hard HEAD
+          git clean -fd
+          git checkout -B main "$DEPLOY_SHA"
+          exec ./scripts/deploy-prod.sh

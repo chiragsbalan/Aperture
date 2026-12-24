@@ -3,6 +3,7 @@
 #
 # Usage:
 #   docker compose -p aperture-prod -f docker-compose.prod.yml --env-file .env up -d --build
+# Auto-deploy on merge to main: scripts/deploy-prod.sh (GitHub Actions on CT 108).
 #
 # The restored Supabase cluster dump lands in database `postgres`, so
 # production `.env` should set POSTGRES_DB=postgres.
