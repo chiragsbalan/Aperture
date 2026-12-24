@@ -34,11 +34,14 @@ const GOOGLE_JWKS = createRemoteJWKSet(
 );
 
 /**
- * Real hosted production (Vercel). Compose/`next start` also sets
+ * Real hosted production (Vercel or homelab). Compose/`next start` also sets
  * NODE_ENV=production locally — do not treat that as a prod deploy ban for mock.
  */
 function isProductionDeploy(): boolean {
-  return process.env.VERCEL_ENV === 'production';
+  return (
+    process.env.VERCEL_ENV === 'production' ||
+    process.env.ENVIRONMENT === 'production'
+  );
 }
 
 export function oauthCookieOptions(
@@ -69,7 +72,7 @@ export function clearOauthCookieOptions(): {
   return oauthCookieOptions(0);
 }
 
-/** True only when mock is requested and this is not a Vercel production deploy. */
+/** True only when mock is requested and this is not a production deploy. */
 export function isGoogleMockEnabled(): boolean {
   if (isProductionDeploy()) {
     return false;
@@ -78,7 +81,7 @@ export function isGoogleMockEnabled(): boolean {
 }
 
 /**
- * Reject Vercel production deploys that still set AUTH_GOOGLE_MOCK=true.
+ * Reject production deploys that still set AUTH_GOOGLE_MOCK=true.
  */
 export function assertGoogleMockNotForcedInProduction(): void {
   const wantsMock =

@@ -90,9 +90,19 @@ describe('google-oauth helpers', () => {
   it('allows mock with NODE_ENV=production outside Vercel (Compose)', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('VERCEL_ENV', '');
+    vi.stubEnv('ENVIRONMENT', '');
     vi.stubEnv('AUTH_GOOGLE_MOCK', 'true');
     expect(isGoogleMockEnabled()).toBe(true);
     expect(() => assertGoogleMockNotForcedInProduction()).not.toThrow();
+  });
+
+  it('refuses mock mode when ENVIRONMENT=production', () => {
+    vi.stubEnv('ENVIRONMENT', 'production');
+    vi.stubEnv('AUTH_GOOGLE_MOCK', 'true');
+    expect(isGoogleMockEnabled()).toBe(false);
+    expect(() => assertGoogleMockNotForcedInProduction()).toThrow(
+      /forbidden in production/i,
+    );
   });
 
   it('maps cancelled OAuth to a clear message', () => {
