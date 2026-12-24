@@ -193,6 +193,13 @@ export function ProfileReviews({ username }: { username: string }) {
                   onVote={(id, next) => {
                     void handleVote(id, next);
                   }}
+                  onCommentCountChange={(id, next) => {
+                    setItems((current) =>
+                      current.map((row) =>
+                        row.id === id ? { ...row, comment_count: next } : row,
+                      ),
+                    );
+                  }}
                 />
               </li>
             ))}

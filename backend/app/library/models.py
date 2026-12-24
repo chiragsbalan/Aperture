@@ -11,6 +11,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -18,6 +19,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -61,6 +63,12 @@ class WatchEntry(UuidPrimaryKeyMixin, TimestampMixin, Base):
         default=0,
         server_default='0',
     )
+    comment_count: Mapped[int] = mapped_column(
+        Integer(),
+        nullable=False,
+        default=0,
+        server_default='0',
+    )
 
     __table_args__ = (
         CheckConstraint(
@@ -79,6 +87,10 @@ class WatchEntry(UuidPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint(
             'dislike_count >= 0',
             name='dislike_count_nonneg',
+        ),
+        CheckConstraint(
+            'comment_count >= 0',
+            name='comment_count_nonneg',
         ),
         Index(
             'ix_watch_entries_owner_watched_at',
@@ -120,4 +132,104 @@ class ReviewVote(UuidPrimaryKeyMixin, TimestampMixin, Base):
             name='uq_review_votes_entry_voter',
         ),
         Index('ix_review_votes_voter_user_id', 'voter_user_id'),
+    )
+
+
+class ReviewComment(UuidPrimaryKeyMixin, TimestampMixin, Base):
+    """One comment or reply on an eligible watch-log review (ADR-0020)."""
+
+    __tablename__ = 'review_comments'
+
+    watch_entry_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(),
+        ForeignKey('watch_entries.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    author_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(),
+        ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(),
+        nullable=True,
+    )
+    reply_to_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(),
+        ForeignKey('users.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    body: Mapped[str] = mapped_column(String(500), nullable=False)
+    reply_count: Mapped[int] = mapped_column(
+        Integer(),
+        nullable=False,
+        default=0,
+        server_default='0',
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            'id',
+            'watch_entry_id',
+            name='uq_review_comments_id_watch_entry',
+        ),
+        ForeignKeyConstraint(
+            ['parent_id', 'watch_entry_id'],
+            ['review_comments.id', 'review_comments.watch_entry_id'],
+            ondelete='CASCADE',
+            name='fk_review_comments_parent_entry',
+        ),
+        CheckConstraint(
+            "btrim(body) <> ''",
+            name='body_nonempty',
+        ),
+        CheckConstraint(
+            'reply_count >= 0',
+            name='reply_count_nonneg',
+        ),
+        CheckConstraint(
+            'parent_id IS NULL OR parent_id <> id',
+            name='parent_not_self',
+        ),
+        Index(
+            'ix_review_comments_entry_created_top_level',
+            'watch_entry_id',
+            'created_at',
+            'id',
+            postgresql_where=text('parent_id IS NULL'),
+        ),
+        Index(
+            'ix_review_comments_parent_created_at',
+            'parent_id',
+            'created_at',
+            'id',
+        ),
+        Index('ix_review_comments_author_user_id', 'author_user_id'),
+    )
+
+
+class ReviewCommentMention(UuidPrimaryKeyMixin, TimestampMixin, Base):
+    """Resolved @handle on a comment, keyed by user id (ADR-0020)."""
+
+    __tablename__ = 'review_comment_mentions'
+
+    comment_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(),
+        ForeignKey('review_comments.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(),
+        ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    username_at_write: Mapped[str] = mapped_column(String(32), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint(
+            'comment_id',
+            'user_id',
+            name='uq_review_comment_mentions_comment_id_user_id',
+        ),
+        Index('ix_review_comment_mentions_user_id', 'user_id'),
     )

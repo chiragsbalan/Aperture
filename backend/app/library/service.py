@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.content_refs import (
@@ -16,8 +18,12 @@ from app.common.content_refs import (
 )
 from app.library import rating_stats as rating_stats_service
 from app.library import repository as library_repository
-from app.library.models import WatchEntry
+from app.library.models import ReviewComment, WatchEntry
 from app.library.schemas import (
+    CommentMention,
+    CommentReplyTo,
+    CommentResponse,
+    CommentWindowResponse,
     ContentSummary,
     RatingFilter,
     RatingSort,
@@ -39,8 +45,13 @@ from app.users import repository as users_repository
 from app.users import service as users_service
 from app.users.models import User
 from app.users.preferences import normalize_preferences
+from app.users.usernames import normalize_username
 
 MAX_NOTE_LENGTH = 1000
+MAX_COMMENT_BODY = 500
+MAX_COMMENTS_PER_REVIEW = 500
+MAX_REPLIES_PER_THREAD = 200
+_MENTION_RE = re.compile(r'(?<![a-z0-9_])@([a-z0-9_]{3,32})', re.IGNORECASE)
 
 
 class ProfileRequiredError(Exception):
@@ -61,6 +72,19 @@ class WatchEntryNotFoundError(Exception):
 
 class SelfVoteError(Exception):
     """Caller tried to vote on their own review."""
+
+
+class CommentNotFoundError(Exception):
+    """Comment missing, hidden, or not on this review."""
+
+
+class CommentCapError(Exception):
+    """Review or thread hit the v1 comment cap."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
 
 
 @dataclass(frozen=True, slots=True)
@@ -566,6 +590,7 @@ def _review_response(
         watched_at=entry.watched_at,
         like_count=like_count,
         dislike_count=dislike_count,
+        comment_count=int(entry.comment_count),
         score=like_count - dislike_count,
         author=ReviewAuthor(
             username=username,
@@ -870,3 +895,360 @@ async def put_review_vote(
         summary=summaries[0] if summaries else None,
         include_note_ids=set(),
     )
+
+
+def _normalize_comment_body(body: str) -> str:
+    cleaned = body.strip()
+    if not cleaned:
+        raise CommentCapError('empty_body', 'Comment cannot be empty.')
+    if len(cleaned) > MAX_COMMENT_BODY:
+        raise CommentCapError('body_too_long', 'Comment is too long.')
+    return cleaned
+
+
+def _mention_handles(body: str) -> list[str]:
+    seen: set[str] = set()
+    handles: list[str] = []
+    for match in _MENTION_RE.finditer(body):
+        handle = normalize_username(match.group(1))
+        if handle in seen:
+            continue
+        seen.add(handle)
+        handles.append(handle)
+    return handles
+
+
+def _review_author(user: User) -> ReviewAuthor:
+    return ReviewAuthor(
+        username=user.username or '',
+        display_name=user.display_name,
+        avatar_url=user.avatar_url,
+    )
+
+
+async def _comment_response(
+    session: AsyncSession,
+    comment: ReviewComment,
+) -> CommentResponse:
+    return (await _comment_responses(session, [comment]))[0]
+
+
+async def _comment_responses(
+    session: AsyncSession,
+    comments: list[ReviewComment],
+) -> list[CommentResponse]:
+    if not comments:
+        return []
+    author_ids = [row.author_user_id for row in comments]
+    reply_ids = [
+        row.reply_to_user_id for row in comments if row.reply_to_user_id is not None
+    ]
+    users = await library_repository.list_users_by_ids(
+        session,
+        list({*author_ids, *reply_ids}),
+    )
+    mentions_by_comment = await library_repository.list_mentions_for_comments(
+        session,
+        [row.id for row in comments],
+    )
+    mention_user_ids = [
+        mention.user_id for rows in mentions_by_comment.values() for mention in rows
+    ]
+    mention_users = await library_repository.list_users_by_ids(
+        session,
+        mention_user_ids,
+    )
+    items: list[CommentResponse] = []
+    for row in comments:
+        author = users.get(row.author_user_id)
+        if author is None or author.deleted_at is not None or not author.username:
+            continue
+        reply_to: CommentReplyTo | None = None
+        if row.reply_to_user_id is not None:
+            tagged = users.get(row.reply_to_user_id)
+            if tagged is not None and tagged.deleted_at is None and tagged.username:
+                reply_to = CommentReplyTo(
+                    username=tagged.username,
+                    display_name=tagged.display_name,
+                )
+        mention_items: list[CommentMention] = []
+        for mention in mentions_by_comment.get(row.id, []):
+            mentioned = mention_users.get(mention.user_id)
+            if (
+                mentioned is None
+                or mentioned.deleted_at is not None
+                or not mentioned.username
+            ):
+                continue
+            mention_items.append(
+                CommentMention(
+                    username_at_write=mention.username_at_write,
+                    username=mentioned.username,
+                )
+            )
+        items.append(
+            CommentResponse(
+                id=row.id,
+                body=row.body,
+                created_at=row.created_at,
+                author=_review_author(author),
+                reply_count=int(row.reply_count),
+                reply_to=reply_to,
+                mentions=mention_items,
+            )
+        )
+    return items
+
+
+async def _require_eligible_title_review(
+    session: AsyncSession,
+    *,
+    content_type: str,
+    content_id: uuid.UUID,
+    entry_id: uuid.UUID,
+) -> WatchEntry:
+    ref = _parse_ref(content_type=content_type, content_id=content_id)
+    await _validate_content_exists(session, ref=ref)
+    row = await library_repository.get_eligible_review(
+        session,
+        entry_id=entry_id,
+        content_type=ref.db_type,
+        content_id=ref.content_id,
+        viewer_user_id=None,
+    )
+    if row is None:
+        raise WatchEntryNotFoundError('entry not found')
+    return row[0]
+
+
+async def list_review_comments(
+    session: AsyncSession,
+    *,
+    content_type: str,
+    content_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    limit: int,
+    after_id: uuid.UUID | None = None,
+    parent_id: uuid.UUID | None = None,
+) -> CommentWindowResponse:
+    """Public keyset window of comments or replies on an eligible review."""
+    entry = await _require_eligible_title_review(
+        session,
+        content_type=content_type,
+        content_id=content_id,
+        entry_id=entry_id,
+    )
+    if parent_id is not None:
+        parent = await library_repository.get_review_comment(
+            session,
+            comment_id=parent_id,
+        )
+        if (
+            parent is None
+            or parent.watch_entry_id != entry.id
+            or parent.parent_id is not None
+        ):
+            raise CommentNotFoundError('comment not found')
+    if after_id is not None:
+        cursor = await library_repository.get_review_comment(
+            session,
+            comment_id=after_id,
+        )
+        if (
+            cursor is None
+            or cursor.watch_entry_id != entry.id
+            or cursor.parent_id != parent_id
+        ):
+            raise CommentNotFoundError('comment not found')
+    total = await library_repository.count_review_comments(
+        session,
+        watch_entry_id=entry.id,
+        parent_id=parent_id,
+    )
+    rows = await library_repository.list_review_comment_window(
+        session,
+        watch_entry_id=entry.id,
+        parent_id=parent_id,
+        after_id=after_id,
+        limit=limit + 1,
+    )
+    has_more = len(rows) > limit
+    window = rows[:limit]
+    items = await _comment_responses(session, window)
+    next_after_id = window[-1].id if has_more and window else None
+    return CommentWindowResponse(
+        items=items,
+        total=total,
+        next_after_id=next_after_id,
+    )
+
+
+async def create_review_comment(
+    session: AsyncSession,
+    *,
+    identity_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    body: str,
+    parent_id: uuid.UUID | None = None,
+    reply_to_username: str | None = None,
+    commit: bool = True,
+) -> CommentResponse:
+    """Post a comment or reply on an eligible review."""
+    author_user_id = await _require_owner_user_id(
+        session,
+        identity_id=identity_id,
+    )
+    entry = await library_repository.get_eligible_review_for_update(
+        session,
+        entry_id=entry_id,
+    )
+    if entry is None:
+        raise WatchEntryNotFoundError('entry not found')
+    cleaned = _normalize_comment_body(body)
+    thread_parent_id: uuid.UUID | None = None
+    reply_to_user_id: uuid.UUID | None = None
+    if parent_id is not None:
+        parent = await library_repository.get_review_comment_for_update(
+            session,
+            comment_id=parent_id,
+        )
+        if parent is None or parent.watch_entry_id != entry.id:
+            raise CommentNotFoundError('comment not found')
+        if parent.parent_id is not None:
+            thread_parent_id = parent.parent_id
+            reply_to_user_id = parent.author_user_id
+            thread = await library_repository.get_review_comment_for_update(
+                session,
+                comment_id=thread_parent_id,
+            )
+            if thread is None or thread.watch_entry_id != entry.id:
+                raise CommentNotFoundError('comment not found')
+            parent = thread
+        else:
+            thread_parent_id = parent.id
+        if int(parent.reply_count) >= MAX_REPLIES_PER_THREAD:
+            raise CommentCapError(
+                'thread_full',
+                'This thread has reached the reply limit.',
+            )
+    if int(entry.comment_count) >= MAX_COMMENTS_PER_REVIEW:
+        raise CommentCapError(
+            'review_full',
+            'This review has reached the comment limit.',
+        )
+    if (
+        thread_parent_id is not None
+        and reply_to_username is not None
+        and reply_to_username.strip()
+    ):
+        handle = normalize_username(reply_to_username)
+        tagged = await users_repository.get_user_by_username(session, handle)
+        if tagged is None:
+            raise CommentNotFoundError('comment not found')
+        reply_to_user_id = tagged.id
+    try:
+        comment = await library_repository.insert_review_comment(
+            session,
+            watch_entry_id=entry.id,
+            author_user_id=author_user_id,
+            body=cleaned,
+            parent_id=thread_parent_id,
+            reply_to_user_id=reply_to_user_id,
+        )
+    except IntegrityError as exc:
+        raise CommentNotFoundError('comment not found') from exc
+    mention_pairs: list[tuple[uuid.UUID, str]] = []
+    handles = _mention_handles(cleaned)
+    live_users = await library_repository.list_live_users_by_usernames(
+        session,
+        handles,
+    )
+    for handle in handles:
+        mentioned = live_users.get(handle)
+        if mentioned is None:
+            continue
+        mention_pairs.append((mentioned.id, handle))
+    if reply_to_user_id is not None:
+        tagged_user = await users_repository.get_user_by_id(
+            session,
+            reply_to_user_id,
+        )
+        if (
+            tagged_user is not None
+            and tagged_user.username
+            and tagged_user.deleted_at is None
+        ):
+            mention_pairs.append((tagged_user.id, tagged_user.username))
+    await library_repository.insert_comment_mentions(
+        session,
+        comment_id=comment.id,
+        mentions=mention_pairs,
+    )
+    await library_repository.apply_comment_count_delta(
+        session,
+        entry_id=entry.id,
+        delta=1,
+    )
+    if thread_parent_id is not None:
+        await library_repository.apply_reply_count_delta(
+            session,
+            comment_id=thread_parent_id,
+            delta=1,
+        )
+    if commit:
+        await session.commit()
+        await session.refresh(comment)
+    return await _comment_response(session, comment)
+
+
+async def delete_review_comment(
+    session: AsyncSession,
+    *,
+    identity_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    commit: bool = True,
+) -> None:
+    """Delete a comment when the caller is the author or review owner."""
+    caller_user_id = await _require_owner_user_id(
+        session,
+        identity_id=identity_id,
+    )
+    entry = await library_repository.get_eligible_review_for_update(
+        session,
+        entry_id=entry_id,
+    )
+    if entry is None:
+        raise WatchEntryNotFoundError('entry not found')
+    comment = await library_repository.get_review_comment_for_update(
+        session,
+        comment_id=comment_id,
+    )
+    if comment is None or comment.watch_entry_id != entry.id:
+        raise CommentNotFoundError('comment not found')
+    if (
+        comment.author_user_id != caller_user_id
+        and entry.owner_user_id != caller_user_id
+    ):
+        raise CommentNotFoundError('comment not found')
+    if comment.parent_id is None:
+        delta = 1 + int(comment.reply_count)
+        await library_repository.apply_comment_count_delta(
+            session,
+            entry_id=entry.id,
+            delta=-delta,
+        )
+    else:
+        await library_repository.apply_comment_count_delta(
+            session,
+            entry_id=entry.id,
+            delta=-1,
+        )
+        await library_repository.apply_reply_count_delta(
+            session,
+            comment_id=comment.parent_id,
+            delta=-1,
+        )
+    await library_repository.delete_review_comment(session, comment=comment)
+    if commit:
+        await session.commit()

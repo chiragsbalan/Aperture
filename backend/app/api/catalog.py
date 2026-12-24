@@ -13,6 +13,7 @@ from app.core.deps import DbSessionDep, SettingsDep
 from app.core.trusted_client import resolve_client_ip
 from app.library import service as library_service
 from app.library.schemas import (
+    CommentWindowResponse,
     RatingFilter,
     RatingSort,
     ReviewResponse,
@@ -167,6 +168,55 @@ async def _get_title_review(
             detail='Content not found',
         ) from exc
     except library_service.WatchEntryNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='Review not found',
+        ) from exc
+    except library_service.UnsupportedWatchContentError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc) or 'Unsupported content type',
+        ) from exc
+
+
+async def _list_review_comment_window(
+    request: Request,
+    *,
+    content_type: str,
+    content_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    response: Response,
+    limit: int,
+    after_id: uuid.UUID | None,
+    parent_id: uuid.UUID | None,
+) -> CommentWindowResponse:
+    await enforce_users_public_rate_limit(
+        get_cache(),
+        settings=settings,
+        client_ip=resolve_client_ip(request, settings),
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    try:
+        return await library_service.list_review_comments(
+            session,
+            content_type=content_type,
+            content_id=content_id,
+            entry_id=entry_id,
+            limit=limit,
+            after_id=after_id,
+            parent_id=parent_id,
+        )
+    except library_service.ContentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='Content not found',
+        ) from exc
+    except (
+        library_service.WatchEntryNotFoundError,
+        library_service.CommentNotFoundError,
+    ) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail='Review not found',
@@ -375,6 +425,124 @@ async def get_tv_review(
         settings=settings,
         identity=identity,
         response=response,
+    )
+
+
+@router.get(
+    '/movies/{content_id}/reviews/{entry_id}/comments',
+    response_model=CommentWindowResponse,
+)
+async def list_movie_review_comments(
+    request: Request,
+    content_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+    after_id: uuid.UUID | None = None,
+) -> CommentWindowResponse:
+    """Oldest-first top-level comments on a movie review."""
+    return await _list_review_comment_window(
+        request,
+        content_type='movie',
+        content_id=content_id,
+        entry_id=entry_id,
+        session=session,
+        settings=settings,
+        response=response,
+        limit=limit,
+        after_id=after_id,
+        parent_id=None,
+    )
+
+
+@router.get(
+    '/tv/{content_id}/reviews/{entry_id}/comments',
+    response_model=CommentWindowResponse,
+)
+async def list_tv_review_comments(
+    request: Request,
+    content_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+    after_id: uuid.UUID | None = None,
+) -> CommentWindowResponse:
+    """Oldest-first top-level comments on a TV review."""
+    return await _list_review_comment_window(
+        request,
+        content_type='tv',
+        content_id=content_id,
+        entry_id=entry_id,
+        session=session,
+        settings=settings,
+        response=response,
+        limit=limit,
+        after_id=after_id,
+        parent_id=None,
+    )
+
+
+@router.get(
+    '/movies/{content_id}/reviews/{entry_id}/comments/{comment_id}/replies',
+    response_model=CommentWindowResponse,
+)
+async def list_movie_review_comment_replies(
+    request: Request,
+    content_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+    after_id: uuid.UUID | None = None,
+) -> CommentWindowResponse:
+    """Oldest-first replies under a movie-review comment."""
+    return await _list_review_comment_window(
+        request,
+        content_type='movie',
+        content_id=content_id,
+        entry_id=entry_id,
+        session=session,
+        settings=settings,
+        response=response,
+        limit=limit,
+        after_id=after_id,
+        parent_id=comment_id,
+    )
+
+
+@router.get(
+    '/tv/{content_id}/reviews/{entry_id}/comments/{comment_id}/replies',
+    response_model=CommentWindowResponse,
+)
+async def list_tv_review_comment_replies(
+    request: Request,
+    content_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+    after_id: uuid.UUID | None = None,
+) -> CommentWindowResponse:
+    """Oldest-first replies under a TV-review comment."""
+    return await _list_review_comment_window(
+        request,
+        content_type='tv',
+        content_id=content_id,
+        entry_id=entry_id,
+        session=session,
+        settings=settings,
+        response=response,
+        limit=limit,
+        after_id=after_id,
+        parent_id=comment_id,
     )
 
 

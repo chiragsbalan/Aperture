@@ -97,6 +97,28 @@ async def list_all_usernames(session: AsyncSession) -> list[str]:
     return [name for (name,) in result.all() if isinstance(name, str) and name]
 
 
+async def suggest_usernames(
+    session: AsyncSession,
+    *,
+    prefix: str,
+    limit: int,
+) -> list[User]:
+    """Prefix-match live usernames (underscore escaped for LIKE)."""
+    escaped = prefix.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    pattern = f'{escaped}%'
+    result = await session.execute(
+        select(User)
+        .where(
+            User.username.is_not(None),
+            User.deleted_at.is_(None),
+            User.username.like(pattern, escape='\\'),
+        )
+        .order_by(User.username.asc())
+        .limit(limit)
+    )
+    return list(result.scalars().all())
+
+
 async def update_user_profile(
     session: AsyncSession,
     user: User,

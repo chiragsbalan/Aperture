@@ -33,6 +33,7 @@ export interface TitleReview {
   watched_at: string;
   like_count: number;
   dislike_count: number;
+  comment_count: number;
   score: number;
   author: ReviewAuthor;
   viewer_vote: ReviewVote | null;

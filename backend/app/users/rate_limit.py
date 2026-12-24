@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 _local_rl_fallback = InMemoryCacheBackend()
 _local_availability_rl_fallback = InMemoryCacheBackend()
+_local_suggest_rl_fallback = InMemoryCacheBackend()
 
 
 def _public_rl_key(client_ip: str | None) -> str:
@@ -48,6 +49,10 @@ def _availability_rl_key(client_ip: str | None) -> str:
     return f'users:rl:username-availability:ip:{hash_rate_limit_subject(subject)}'
 
 
+def _suggest_rl_key(*, identity_id: uuid.UUID) -> str:
+    return f'users:rl:suggest:{hash_rate_limit_subject(str(identity_id))}'
+
+
 def reset_users_public_rate_limit_fallback() -> None:
     """Clear process-local public-profile RL fallback (tests)."""
     run_coro_sync(_local_rl_fallback.clear())
@@ -61,6 +66,11 @@ def reset_avatar_rate_limit_fallback() -> None:
 def reset_username_availability_rate_limit_fallback() -> None:
     """Clear process-local username-availability RL fallback (tests)."""
     run_coro_sync(_local_availability_rl_fallback.clear())
+
+
+def reset_users_suggest_rate_limit_fallback() -> None:
+    """Clear process-local username-suggest RL fallback (tests)."""
+    run_coro_sync(_local_suggest_rl_fallback.clear())
 
 
 async def enforce_users_public_rate_limit(
@@ -135,4 +145,28 @@ async def enforce_username_availability_rate_limit(
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail='Too many username checks. Try again later.',
+        )
+
+
+async def enforce_users_suggest_rate_limit(
+    cache: CacheBackend,
+    *,
+    settings: Settings,
+    identity_id: uuid.UUID,
+) -> None:
+    """Raise 429 when an identity exceeds the username-suggest window."""
+    key = _suggest_rl_key(identity_id=identity_id)
+    window = settings.users_public_rate_limit_window_seconds
+    max_requests = settings.users_suggest_rate_limit_max
+    try:
+        count = await cache.incr(key, ttl_seconds=window)
+    except CacheBackendError:
+        logger.warning(
+            'users suggest rate limit falling back to process-local counter',
+        )
+        count = await _local_suggest_rl_fallback.incr(key, ttl_seconds=window)
+    if count > max_requests:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail='Too many user searches. Try again later.',
         )

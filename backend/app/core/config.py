@@ -102,6 +102,10 @@ class Settings(BaseSettings):
     # Lists writes (P3). CacheBackend counters; Redis-backed when available.
     lists_rate_limit_window_seconds: int = 60
     lists_rate_limit_max_writes: int = 60
+    # Review comments (P4.3). Identity bucket, independent of votes.
+    library_comment_rate_limit_max_writes: int = Field(default=30, ge=1, le=600)
+    # Signed-in username prefix suggest (ADR-0020). Identity bucket.
+    users_suggest_rate_limit_max: int = Field(default=60, ge=1, le=600)
 
     # Public profile + diary reads (pc.1). Shared IP bucket for shell + watch-entries.
     # Higher than search: shelf pages paginate diary (many GETs per navigation).

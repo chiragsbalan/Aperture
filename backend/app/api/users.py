@@ -31,6 +31,7 @@ from app.users.rate_limit import (
     enforce_avatar_write_rate_limit,
     enforce_username_availability_rate_limit,
     enforce_users_public_rate_limit,
+    enforce_users_suggest_rate_limit,
 )
 from app.users.schemas import (
     AvatarConfirmRequest,
@@ -43,6 +44,8 @@ from app.users.schemas import (
     ProfileResponse,
     PublicProfileResponse,
     UsernameAvailabilityResponse,
+    UserSuggestItem,
+    UserSuggestResponse,
     normalize_links,
 )
 from app.users.username_availability import check_username_availability
@@ -404,6 +407,38 @@ async def patch_me_preferences(
             detail='Profile not found',
         ) from exc
     return _profile_response(profile).preferences
+
+
+@router.get('/suggest', response_model=UserSuggestResponse)
+async def suggest_users(
+    request: Request,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    identity: CurrentIdentityDep,
+    response: Response,
+    q: Annotated[str, Query(min_length=2, max_length=32)],
+    limit: Annotated[int, Query(ge=1, le=8)] = 8,
+) -> UserSuggestResponse:
+    """Prefix-search live usernames for @mention autocomplete."""
+    del request
+    await enforce_users_suggest_rate_limit(
+        get_cache(),
+        settings=settings,
+        identity_id=identity.id,
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    users = await users_service.suggest_users(session, query=q, limit=limit)
+    return UserSuggestResponse(
+        items=[
+            UserSuggestItem(
+                username=user.username or '',
+                display_name=user.display_name,
+                avatar_url=user.avatar_url,
+            )
+            for user in users
+            if user.username
+        ]
+    )
 
 
 @router.get(
