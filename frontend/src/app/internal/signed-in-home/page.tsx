@@ -44,14 +44,16 @@ export default async function SignedInHomePage() {
     : null;
 
   if (await shouldShowSignedInHome()) {
-    const rails = await (railsPromise ??
-      fetchHomeCatalogRails({ forwardClientIp: true }));
+    const railsPending =
+      railsPromise ?? fetchHomeCatalogRails({ forwardClientIp: true });
+    const shelvesPending = fetchHomeSideShelves();
+    const rails = await railsPending;
     const featured = rails.inTheatres[0];
     const [featuredBlurb, shelves] = await Promise.all([
       featured != null
         ? fetchFeaturedMovieBlurb(featured.tmdb_id)
         : Promise.resolve(null),
-      fetchHomeSideShelves(),
+      shelvesPending,
     ]);
     return (
       <SignedInHomeShell

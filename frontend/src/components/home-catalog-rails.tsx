@@ -1,9 +1,8 @@
 import { HomeCatalogRail } from '@/components/home-catalog-rail';
 import { HomeFeaturedTitle } from '@/components/home-featured-title';
 import {
+  HomeComingSoonShelf,
   HomeDiaryShelf,
-  HomeFollowingShelf,
-  HomeRecommendedShelf,
   HomeSideShelf,
 } from '@/components/home-side-shelf';
 import type { FeaturedMovieBlurb, TopMovie } from '@/lib/catalog';
@@ -20,7 +19,7 @@ interface HomeCatalogRailsProps {
   /** Signed-in home: featured first Now in theatres title above the rails. */
   showFeatured?: boolean;
   featuredBlurb?: FeaturedMovieBlurb | null;
-  /** Signed-in home: watchlist, diary, Recommended placeholder, dummy Following. */
+  /** Signed-in home: watchlist, diary, and coming-soon bottom gutters. */
   shelves?: HomeSideShelves | null;
 }
 
@@ -94,20 +93,21 @@ export function HomeCatalogRails({
           label="Watchlist"
           href="/library/watchlist"
           items={shelves.watchlist}
-          emptyMessage="Nothing saved yet."
+          emptyMessage={
+            shelves.watchlistFailed
+              ? 'Watchlist is unavailable right now.'
+              : 'Nothing saved yet.'
+          }
         />
-        <HomeRecommendedShelf items={shelves.recommended} />
+        <HomeComingSoonShelf label="Recommended" />
       </div>
       {body}
       <div className="home-side-rail home-side-rail-right">
-        <HomeDiaryShelf entries={shelves.diary} />
-        <HomeFollowingShelf
-          items={
-            shelves.watchlist.length > 0 || shelves.diary.length > 0
-              ? shelves.following
-              : []
-          }
+        <HomeDiaryShelf
+          entries={shelves.diary}
+          failed={shelves.diaryFailed}
         />
+        <HomeComingSoonShelf label="Following" />
       </div>
     </div>
   );

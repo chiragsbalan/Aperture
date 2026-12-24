@@ -7,9 +7,7 @@ import { cookies, headers } from 'next/headers';
 import { upstreamApiBaseUrl } from '@/lib/api';
 import { accessCookieName } from '@/lib/auth-cookies';
 import { UPSTREAM_FETCH_TIMEOUT_MS } from '@/lib/bff-proxy';
-import { fetchTopMovies, fetchTopTvShows } from '@/lib/catalog';
 import type {
-  HomePlaceholderTitle,
   LibraryContentSummary,
   SystemListResponse,
   WatchEntriesPage,
@@ -20,39 +18,22 @@ import {
   clientIpFromForwardedFor,
 } from '@/lib/trusted-client-headers';
 
-const HOME_WATCHLIST_LIMIT = 12;
-const HOME_DIARY_LIST = 8;
-const HOME_PLACEHOLDER_MOVIE_LIMIT = 12;
-const HOME_PLACEHOLDER_TV_LIMIT = 8;
-export const HOME_RECOMMENDED_PLACEHOLDER_LIMIT = 12;
-export const HOME_FOLLOWING_PLACEHOLDER_LIMIT = 8;
+export const HOME_WATCHLIST_LIMIT = 12;
+export const HOME_DIARY_LIMIT = 8;
 
 export interface HomeSideShelves {
   watchlist: LibraryContentSummary[];
   diary: WatchEntry[];
-  recommended: HomePlaceholderTitle[];
-  following: HomePlaceholderTitle[];
+  watchlistFailed: boolean;
+  diaryFailed: boolean;
 }
 
-const EMPTY_SHELVES: HomeSideShelves = {
+const FAILED_SHELVES: HomeSideShelves = {
   watchlist: [],
   diary: [],
-  recommended: [],
-  following: [],
+  watchlistFailed: true,
+  diaryFailed: true,
 };
-
-function toPlaceholderTitle(
-  item: { tmdb_id: number; title: string; year: number | null; poster_url: string },
-  kind: 'movie' | 'tv',
-): HomePlaceholderTitle {
-  return {
-    tmdbId: item.tmdb_id,
-    kind,
-    title: item.title,
-    year: item.year,
-    posterUrl: item.poster_url,
-  };
-}
 
 async function libraryUpstreamHeaders(access: string): Promise<Headers> {
   const requestHeaders = new Headers({
@@ -99,38 +80,26 @@ export async function fetchHomeSideShelves(): Promise<HomeSideShelves> {
   const jar = await cookies();
   const access = jar.get(accessCookieName())?.value;
   if (!access) {
-    return EMPTY_SHELVES;
+    return FAILED_SHELVES;
   }
 
-  const [watchlist, diary, movies, shows] = await Promise.all([
+  const [watchlist, diary] = await Promise.all([
     fetchLibraryJson<SystemListResponse>(
       `/api/v1/me/watchlist?page=1&limit=${HOME_WATCHLIST_LIMIT}`,
       access,
     ),
     fetchLibraryJson<WatchEntriesPage>(
-      `/api/v1/me/watch-entries?page=1&limit=${HOME_DIARY_LIST}`,
+      `/api/v1/me/watch-entries?page=1&limit=${HOME_DIARY_LIMIT}`,
       access,
     ),
-    fetchTopMovies(HOME_PLACEHOLDER_MOVIE_LIMIT, { accessToken: access }),
-    fetchTopTvShows(HOME_PLACEHOLDER_TV_LIMIT, { accessToken: access }),
   ]);
-
-  const recommended = movies.items
-    .slice(0, HOME_RECOMMENDED_PLACEHOLDER_LIMIT)
-    .map((item) => toPlaceholderTitle(item, 'movie'));
-  const following = [
-    ...shows.items.map((item) => toPlaceholderTitle(item, 'tv')),
-    ...movies.items
-      .slice(HOME_RECOMMENDED_PLACEHOLDER_LIMIT)
-      .map((item) => toPlaceholderTitle(item, 'movie')),
-  ].slice(0, HOME_FOLLOWING_PLACEHOLDER_LIMIT);
 
   return {
     watchlist: (watchlist?.items ?? [])
       .slice(0, HOME_WATCHLIST_LIMIT)
       .map((item) => item.content),
-    diary: (diary?.items ?? []).slice(0, HOME_DIARY_LIST),
-    recommended,
-    following,
+    diary: (diary?.items ?? []).slice(0, HOME_DIARY_LIMIT),
+    watchlistFailed: watchlist == null,
+    diaryFailed: diary == null,
   };
 }

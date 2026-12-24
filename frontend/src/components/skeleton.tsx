@@ -108,15 +108,9 @@ export function HomeRailsSkeleton({
           </div>
           <SkeletonBlock className="mt-3 h-3 w-16 rounded-sm" />
         </div>
-        <div className="home-side-shelf home-side-shelf-recommended">
+        <div className="home-side-shelf">
           <SkeletonBlock className="h-3 w-20 rounded-sm" />
-          <SkeletonBlock className="mt-2 h-3 w-28 rounded-sm" />
-          <div className="home-side-shelf-pair">
-            {Array.from({ length: 6 }, (_, index) => (
-              <SkeletonPoster key={index} />
-            ))}
-          </div>
-          <SkeletonBlock className="mt-3 h-3 w-16 rounded-sm" />
+          <SkeletonBlock className="mt-2 h-3 w-24 rounded-sm" />
         </div>
       </div>
       {body}
@@ -138,23 +132,9 @@ export function HomeRailsSkeleton({
           </ul>
           <SkeletonBlock className="mt-3 h-3 w-16 rounded-sm" />
         </div>
-        <div className="home-side-shelf home-side-shelf-follow">
+        <div className="home-side-shelf">
           <SkeletonBlock className="h-3 w-16 rounded-sm" />
-          <SkeletonBlock className="mt-2 h-3 w-28 rounded-sm" />
-          <ul className="home-side-diary-list">
-            {Array.from({ length: 3 }, (_, index) => (
-              <li key={index} className="home-side-diary-row">
-                <div className="home-side-diary-art">
-                  <SkeletonPoster />
-                </div>
-                <div className="home-side-diary-meta space-y-1.5">
-                  <SkeletonBlock className="h-3 w-[70%] rounded-sm" />
-                  <SkeletonBlock className="h-3 w-1/2 rounded-sm" />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <SkeletonBlock className="mt-3 h-3 w-16 rounded-sm" />
+          <SkeletonBlock className="mt-2 h-3 w-24 rounded-sm" />
         </div>
       </div>
     </div>
