@@ -20,7 +20,6 @@ import type {
   MovieDetail,
   SeasonDetail,
   TitleExtras,
-  TitleRating,
   TvDetail,
 } from '@/lib/catalog';
 import { formatIsoMonthYear } from '@/lib/iso_date';
@@ -148,7 +147,6 @@ function TitleDetailShell({
   meta,
   overview,
   tagline,
-  rating,
   contentId,
   contentType,
   status,
@@ -165,7 +163,6 @@ function TitleDetailShell({
   meta: ReactNode;
   overview: string | null;
   tagline: string | null;
-  rating?: TitleRating | null;
   contentId: string;
   contentType: 'movie' | 'tv_show';
   status: string | null;
@@ -224,25 +221,20 @@ function TitleDetailShell({
             </div>
 
             <div className="motion-fade-rise catalog-detail-hero-body">
-              {rating != null ? <TitleScore rating={rating} /> : null}
               {tagline ? (
-                <p
-                  className={`type-eyebrow text-muted${
-                    rating != null ? ' mt-3 sm:mt-4' : ''
-                  }`}
-                >
+                <p className="font-display text-sm italic leading-snug text-muted sm:text-base">
                   {tagline}
                 </p>
               ) : null}
               {overview ? (
                 <TitleOverview
                   text={overview}
-                  className={tagline || rating != null ? 'mt-2.5 sm:mt-4' : ''}
+                  className={tagline ? 'mt-2.5 sm:mt-4' : ''}
                 />
               ) : (
                 <p
                   className={`text-xs text-muted sm:text-sm ${
-                    tagline || rating != null ? 'mt-2.5 sm:mt-7' : 'sm:mt-7'
+                    tagline ? 'mt-2.5 sm:mt-7' : 'sm:mt-7'
                   }`}
                 >
                   No overview yet.
@@ -297,7 +289,6 @@ export function MovieDetailView({ movie }: { movie: MovieDetail }) {
       crew={movie.crew}
       extras={movie.extras}
       tagline={movie.extras.tagline}
-      rating={movie.rating}
       heading={<h1 className="type-title text-foreground">{movie.title}</h1>}
       meta={
         <TitleMetaStack>
@@ -307,6 +298,11 @@ export function MovieDetailView({ movie }: { movie: MovieDetail }) {
               {movie.runtime_minutes != null ? (
                 <span>{movie.runtime_minutes} min</span>
               ) : null}
+            </TitleMetaRow>
+          ) : null}
+          {movie.rating != null ? (
+            <TitleMetaRow>
+              <TitleScore rating={movie.rating} />
             </TitleMetaRow>
           ) : null}
           {directors.length > 0 ? (
@@ -353,7 +349,6 @@ export function TvDetailView({ show }: { show: TvDetail }) {
       extras={show.extras}
       seasons={show.seasons}
       tagline={show.extras.tagline}
-      rating={show.rating}
       heading={<h1 className="type-title text-foreground">{show.title}</h1>}
       meta={
         <TitleMetaStack>
@@ -380,6 +375,11 @@ export function TvDetailView({ show }: { show: TvDetail }) {
                 </span>
               ) : null}
               {statusLabel ? <span>{statusLabel}</span> : null}
+            </TitleMetaRow>
+          ) : null}
+          {show.rating != null ? (
+            <TitleMetaRow>
+              <TitleScore rating={show.rating} />
             </TitleMetaRow>
           ) : null}
           {creators.length > 0 ? (
