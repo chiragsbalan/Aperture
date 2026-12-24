@@ -30,29 +30,38 @@ const RELEASE_TYPE_LABELS: Record<number, string> = {
   6: 'TV',
 };
 
-/** Mobile 2-col × 3 rows, last cell = toggle → 5 credits. Desktop 3-col × 3 → 8. */
+/** Preview 5 names on mobile, 8 on desktop. */
 const CREDIT_PREVIEW_MOBILE = 5;
 const CREDIT_PREVIEW_DESKTOP = 8;
 /** Themes: 2-col × 5 rows → 9; desktop 3-col × 5 → 14. */
 const THEME_PREVIEW_MOBILE = 9;
 const THEME_PREVIEW_DESKTOP = 14;
 
-function CreditPill({ credit }: { credit: CreditPersonRef }) {
-  const detail = credit.character ?? credit.job;
-  return (
+const PERSON_LINK_CLASS =
+  'text-foreground underline decoration-[var(--color-border)] underline-offset-4 transition hover:decoration-accent';
+
+function CreditNameRow({ credit }: { credit: CreditPersonRef }) {
+  const character = credit.character?.trim();
+  const job = credit.job?.trim();
+  return [
     <Link
+      key="name"
       href={`/people/${credit.id}`}
-      className="group inline-flex max-w-full items-baseline gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)]/70 px-2 py-1 text-[length:var(--text-xs)] text-foreground transition hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] sm:gap-1.5 sm:px-2.5 sm:py-1.5 sm:text-[length:var(--text-sm)]"
-      title={detail ? `${credit.name} — ${detail}` : credit.name}
+      className={PERSON_LINK_CLASS}
     >
-      <span className="truncate">{credit.name}</span>
-      {detail ? (
-        <span className="truncate text-xs text-muted group-hover:text-foreground">
-          {detail}
-        </span>
-      ) : null}
-    </Link>
-  );
+      {credit.name}
+    </Link>,
+    character ? (
+      <span key="character" className="text-muted">
+        {` as ${character}`}
+      </span>
+    ) : null,
+    !character && job ? (
+      <span key="job" className="text-muted">
+        {`, ${job}`}
+      </span>
+    ) : null,
+  ];
 }
 
 function TogglePill({
@@ -92,7 +101,7 @@ function useDesktopPreview(mobileCount: number, desktopCount: number): number {
   return count;
 }
 
-function CreditPillList({ credits }: { credits: CreditPersonRef[] }) {
+function CreditNameList({ credits }: { credits: CreditPersonRef[] }) {
   const [expanded, setExpanded] = useState(false);
   const previewCount = useDesktopPreview(
     CREDIT_PREVIEW_MOBILE,
@@ -104,24 +113,27 @@ function CreditPillList({ credits }: { credits: CreditPersonRef[] }) {
   const remaining = credits.length - previewCount;
 
   return (
-    <ul className="flex flex-wrap justify-start gap-2">
+    <ul>
       {visible.map((credit) => (
         <li
           key={`${credit.id}-${credit.character ?? ''}-${credit.job ?? ''}-${credit.billing_order ?? ''}`}
-          className="min-w-0 max-w-full"
+          className="py-1.5 text-sm sm:py-2"
         >
-          <CreditPill credit={credit} />
+          <CreditNameRow credit={credit} />
         </li>
       ))}
       {needsToggle ? (
-        <li className="min-w-0 max-w-full">
-          <TogglePill
-            expanded={expanded}
-            remaining={remaining}
-            onToggle={() => {
+        <li className="pt-1">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => {
               setExpanded((value) => !value);
             }}
-          />
+            className="text-sm text-muted underline-offset-2 hover:text-foreground hover:underline"
+          >
+            {expanded ? 'Show less' : `Show all (+${remaining})`}
+          </button>
         </li>
       ) : null}
     </ul>
@@ -441,28 +453,30 @@ export function TitleMetaTabs({
       if (genreCount > 0 && themeCount > 0) {
         items.push({
           id: 'genres',
-          label: 'GENRES & THEMES',
+          label: 'GENRES',
           ariaLabel: `Genres and themes, ${genreCount} genres, ${themeCount} themes`,
         });
       } else if (genreCount > 0) {
         items.push({
           id: 'genres',
           label: 'GENRES',
-          count: genreCount,
+          ariaLabel: `GENRES, ${genreCount}`,
         });
       } else {
         items.push({
           id: 'genres',
           label: 'THEMES',
-          count: themeCount,
+          ariaLabel: `THEMES, ${themeCount}`,
         });
       }
     }
     if (extras.releases.length > 0) {
       items.push({
         id: 'releases',
-        label: isTv ? 'RATINGS' : 'RELEASES',
-        count: extras.releases.length,
+        label: isTv ? 'CERTIFICATIONS' : 'RELEASES',
+        ariaLabel: isTv
+          ? `CERTIFICATIONS, ${extras.releases.length}`
+          : `RELEASES, ${extras.releases.length}`,
       });
     }
     return items;
@@ -682,10 +696,10 @@ export function TitleMetaTabs({
 
   function renderPanel(panel: MetaTab): ReactNode {
     if (panel === 'cast') {
-      return <CreditPillList credits={cast} />;
+      return <CreditNameList credits={cast} />;
     }
     if (panel === 'crew') {
-      return <CreditPillList credits={crew} />;
+      return <CreditNameList credits={crew} />;
     }
     if (panel === 'details') {
       return (

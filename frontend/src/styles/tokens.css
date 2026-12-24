@@ -150,7 +150,6 @@
   --text-8xl: calc(var(--text-scale) * 6rem);
   --text-9xl: calc(var(--text-scale) * 8rem);
   --text-caption: calc(var(--text-scale) * 0.8125rem);
-  /* Tagline mobile; sm uses --text-sm via .type-eyebrow */
   --text-eyebrow: calc(var(--text-scale) * 0.65rem);
   --text-micro: calc(var(--text-scale) * 0.6875rem);
 

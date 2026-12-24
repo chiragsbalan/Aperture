@@ -15,6 +15,7 @@ const fraunces = Fraunces({
   variable: '--font-fraunces',
   subsets: ['latin'],
   display: 'swap',
+  style: ['normal', 'italic'],
 });
 
 const sourceSans = Source_Sans_3({

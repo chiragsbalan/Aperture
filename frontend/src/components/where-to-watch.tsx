@@ -8,6 +8,21 @@ const MAX_SITES = 5;
 
 type OfferTag = 'STREAM' | 'RENT' | 'BUY';
 
+const OFFER_LABELS: Record<OfferTag, string> = {
+  STREAM: 'Stream',
+  RENT: 'Rent',
+  BUY: 'Buy',
+};
+
+const REGION_NAMES =
+  typeof Intl !== 'undefined' && 'DisplayNames' in Intl
+    ? new Intl.DisplayNames(['en'], { type: 'region' })
+    : null;
+
+function regionDisplayName(code: string): string {
+  return REGION_NAMES?.of(code.toUpperCase()) ?? code;
+}
+
 interface MergedProvider {
   providerId: number | null;
   providerName: string;
@@ -126,68 +141,62 @@ export function WhereToWatch({
     return null;
   }
 
+  const regionLabel = regionDisplayName(picked.region);
+
   return (
     <section className="mt-6 w-full text-left">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-[length:var(--text-xs)] font-semibold tracking-[var(--tracking-wider)] text-muted">
-          WHERE TO WATCH
-        </h2>
-        <span className="text-xs text-muted">{picked.region}</span>
-      </div>
-      <div className="mt-3 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/50 px-3 py-1">
-        <ul>
-          {sites.map((site) => {
-            const href = watchProviderUrl({
-              providerId: site.providerId,
-              providerName: site.providerName,
-              title,
-              region: picked.region,
-            });
-            return (
-              <li key={`${site.providerId}-${site.providerName}`}>
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2.5 border-b border-[var(--color-border)] py-2.5 transition last:border-b-0 hover:bg-[var(--color-bg-elevated)]/80"
-                >
-                  <span className="provider-logo-mask relative h-8 w-8 shrink-0 overflow-hidden">
-                    {site.logoUrl ? (
-                      <Image
-                        src={site.logoUrl}
-                        alt=""
-                        width={32}
-                        height={32}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span
-                        aria-hidden
-                        className="block h-full w-full bg-[var(--color-border)]"
-                      />
-                    )}
+      <h2 className="text-xs text-muted sm:text-sm">
+        {`Where to watch (${regionLabel})`}
+      </h2>
+      <ul className="mt-2 divide-y divide-[var(--color-border)]">
+        {sites.map((site) => {
+          const href = watchProviderUrl({
+            providerId: site.providerId,
+            providerName: site.providerName,
+            title,
+            region: picked.region,
+          });
+          const offerLabel = site.tags
+            .map((tag) => OFFER_LABELS[tag])
+            .join(', ');
+          return (
+            <li key={`${site.providerId}-${site.providerName}`}>
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2.5 py-2.5 transition hover:opacity-90"
+              >
+                <span className="provider-logo-mask relative h-8 w-8 shrink-0 overflow-hidden">
+                  {site.logoUrl ? (
+                    <Image
+                      src={site.logoUrl}
+                      alt=""
+                      width={32}
+                      height={32}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="block h-full w-full bg-[var(--color-border)]"
+                    />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                  {site.providerName}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </span>
+                {offerLabel ? (
+                  <span className="shrink-0 text-xs text-muted sm:text-sm">
+                    {offerLabel}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-                    {site.providerName}{' '}
-                    <span className="text-muted">{picked.region}</span>
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </span>
-                  <span className="flex shrink-0 flex-wrap justify-end gap-1">
-                    {site.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-1.5 py-0.5 text-[length:var(--text-eyebrow)] tracking-[var(--tracking-wide)] text-muted"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+                ) : null}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
