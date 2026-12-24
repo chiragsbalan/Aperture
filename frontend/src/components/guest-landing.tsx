@@ -235,7 +235,7 @@ export function GuestLanding({
                     onClick={() => {
                       setPanel('signup');
                     }}
-                    className="block h-full w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/60 px-5 py-5 text-left transition hover:border-[var(--color-primary)]/40 hover:bg-[var(--color-bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
+                    className="block h-full w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-transparent px-5 py-5 text-left transition hover:border-[var(--color-fg)]/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
                   >
                     <CapabilityIcon>{item.icon}</CapabilityIcon>
                     <p className="font-display text-base font-medium text-foreground">

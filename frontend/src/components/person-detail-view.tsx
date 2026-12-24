@@ -218,7 +218,7 @@ export function PersonDetailView({ person }: { person: PersonDetail }) {
           <PersonKnownFor items={person.known_for} />
           {filtered.length > 0 ? (
             <section className="mt-8 w-full text-left sm:mt-10">
-              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-border)] pb-2">
+              <div className="section-head">
                 <h2 className="type-section text-foreground">
                   {filmographyHeading(person.name, department)}
                 </h2>

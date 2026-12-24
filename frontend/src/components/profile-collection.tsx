@@ -52,7 +52,9 @@ export function ProfileCollectionView({
   if (personItems.length > 0) {
     return (
       <div className="layout-content motion-fade-rise text-left">
-        <h1 className="type-page-lg text-foreground">{title}</h1>
+        <div className="page-head page-head-rule">
+          <h1 className="type-page-lg text-foreground">{title}</h1>
+        </div>
 
         {status === 'loading' ? (
           <div role="status" aria-busy="true">
@@ -67,7 +69,7 @@ export function ProfileCollectionView({
           </p>
         ) : null}
 
-        <ul className="mt-10 divide-y divide-[var(--color-border)]">
+        <ul className="divide-y divide-[var(--color-border)]">
           {personItems.map((item) => {
             const label = item.displayName?.trim() || item.username;
             return (

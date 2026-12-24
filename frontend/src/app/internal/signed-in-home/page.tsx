@@ -7,9 +7,14 @@ import {
   SignedInHomeShell,
 } from '@/components/home-shell-views';
 import { refreshCookieName } from '@/lib/auth-cookies';
-import { fetchHomeCatalogRails, fetchLandingPosterUrls } from '@/lib/catalog';
+import {
+  fetchFeaturedMovieBlurb,
+  fetchHomeCatalogRails,
+  fetchLandingPosterUrls,
+} from '@/lib/catalog';
 import { shouldPrefetchHomeRails } from '@/lib/home-shell';
 import { shouldShowSignedInHome } from '@/lib/home-shell.server';
+import { fetchHomeSideShelves } from '@/lib/library.server';
 import { SIGNED_IN_HOME_HEADER } from '@/lib/signed-in-home';
 
 export const metadata: Metadata = {
@@ -39,13 +44,24 @@ export default async function SignedInHomePage() {
     : null;
 
   if (await shouldShowSignedInHome()) {
-    const rails = await (railsPromise ??
-      fetchHomeCatalogRails({ forwardClientIp: true }));
+    const railsPending =
+      railsPromise ?? fetchHomeCatalogRails({ forwardClientIp: true });
+    const shelvesPending = fetchHomeSideShelves();
+    const rails = await railsPending;
+    const featured = rails.inTheatres[0];
+    const [featuredBlurb, shelves] = await Promise.all([
+      featured != null
+        ? fetchFeaturedMovieBlurb(featured.tmdb_id)
+        : Promise.resolve(null),
+      shelvesPending,
+    ]);
     return (
       <SignedInHomeShell
         inTheatres={rails.inTheatres}
         movies={rails.movies}
         shows={rails.shows}
+        featuredBlurb={featuredBlurb}
+        shelves={shelves}
       />
     );
   }

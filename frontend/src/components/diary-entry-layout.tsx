@@ -20,7 +20,7 @@ export function DiaryEntryLayout({ entry }: { entry: WatchEntry }) {
           className="w-full"
         />
       </div>
-      <div className="min-w-0 flex-1 pt-0.5">
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-foreground">
           {entry.content.title}
           {entry.content.year != null ? (

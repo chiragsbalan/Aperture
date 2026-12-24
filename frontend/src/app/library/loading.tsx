@@ -1,5 +1,9 @@
 import { PageLoadingShell } from '@/components/page-loading-shell';
-import { LibraryBodySkeleton, SkeletonBlock } from '@/components/skeleton';
+import {
+  LibraryBodySkeleton,
+  LibraryNavSkeleton,
+  SkeletonBlock,
+} from '@/components/skeleton';
 
 export default function LibraryLoading() {
   return (
@@ -7,12 +11,7 @@ export default function LibraryLoading() {
       <div className="layout-content motion-fade-rise text-left">
         <SkeletonBlock className="h-8 w-40 rounded-sm sm:h-9" />
         <SkeletonBlock className="mt-3 h-3 w-56 rounded-sm" />
-        <div className="mt-6 flex gap-4" aria-hidden>
-          <SkeletonBlock className="h-4 w-20 rounded-sm" />
-          <SkeletonBlock className="h-4 w-20 rounded-sm" />
-          <SkeletonBlock className="h-4 w-14 rounded-sm" />
-          <SkeletonBlock className="h-4 w-14 rounded-sm" />
-        </div>
+        <LibraryNavSkeleton />
         <LibraryBodySkeleton variant="grid" />
       </div>
     </PageLoadingShell>

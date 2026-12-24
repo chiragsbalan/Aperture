@@ -77,7 +77,7 @@ export function DiaryEntryCard({
               className="w-full"
             />
           </div>
-          <div className="min-w-0 flex-1 pt-0.5">{meta}</div>
+          <div className="min-w-0 flex-1">{meta}</div>
         </button>
       ) : (
         <div className="flex gap-3">
@@ -90,7 +90,7 @@ export function DiaryEntryCard({
             sizes="80px"
             className="block w-16 shrink-0 overflow-hidden transition hover:opacity-90 sm:w-20"
           />
-          <div className="min-w-0 flex-1 pt-0.5">{meta}</div>
+          <div className="min-w-0 flex-1">{meta}</div>
         </div>
       )}
     </li>

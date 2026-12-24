@@ -35,7 +35,7 @@ export function ActionToast({
       role="status"
       className="pointer-events-auto fixed inset-x-0 bottom-6 z-[var(--z-overlay)] flex justify-center px-4"
     >
-      <div className="overlay-surface flex max-w-md items-center gap-4 px-4 py-3 text-sm text-foreground shadow-lg">
+      <div className="overlay-surface flex max-w-md items-center gap-4 px-4 py-3 text-sm text-foreground">
         <p className="min-w-0 flex-1">{message}</p>
         {actionLabel != null && onAction != null ? (
           <button

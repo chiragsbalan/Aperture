@@ -3,7 +3,7 @@ import { PersonDetailSkeleton } from '@/components/skeleton';
 
 export default function PersonLoading() {
   return (
-    <div className="shell-atmosphere relative min-h-dvh overflow-x-hidden">
+    <div className="light-leak relative min-h-dvh overflow-x-hidden">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

@@ -68,13 +68,17 @@ function removeOrphanFlightClones(): void {
 /**
  * Hero poster box for the destination page.
  *
+ * Only a catalog-detail hero counts as live. Home headliners and rail
+ * posters also carry ``data-title-poster``, and treating those as the
+ * destination made the clone land at the wrong size, then snap.
+ *
  * On a title detail page (Similar → another title), measure the current hero
  * and correct for scroll so the flight lands where the next page’s hero will
  * sit after scroll resets to top.
  */
 export function estimateDetailHeroRect(): Rect {
   const live = document.querySelector<HTMLElement>(
-    'main article [data-title-poster], main [role="status"] [data-title-poster]',
+    '.catalog-detail-hero [data-title-poster]',
   );
   if (live != null) {
     const rect = live.getBoundingClientRect();
@@ -96,20 +100,21 @@ export function estimateDetailHeroRect(): Rect {
   const sm = window.matchMedia('(min-width: 640px)').matches;
   const posterW = (sm ? 18 : 6.75) * rootFs;
   const posterH = posterW * 1.5;
-  // Absolute header; content uses .layout-shell-pad-top and poster sm:mt-12.
-  const top = (sm ? 7 : 6) * rootFs + (sm ? 3 : 0) * rootFs;
+  // Absolute header; content uses .layout-shell-pad-top. Poster top matches
+  // the heading on both mobile and desktop. Art sits on the left of the hero.
+  const top = (sm ? 7 : 6) * rootFs;
 
   // Prefer the real content column — geometric centering can be ~½ scrollbar
   // off from ``.layout-content`` even with clientWidth.
   const column = document.querySelector('.layout-content');
   if (column != null) {
     const box = column.getBoundingClientRect();
-    const padRight =
-      Number.parseFloat(getComputedStyle(column).paddingRight) || 0;
+    const padLeft =
+      Number.parseFloat(getComputedStyle(column).paddingLeft) || 0;
     if (box.width >= 1) {
       return {
         top,
-        left: box.right - padRight - posterW,
+        left: box.left + padLeft,
         width: posterW,
         height: posterH,
       };
@@ -120,7 +125,7 @@ export function estimateDetailHeroRect(): Rect {
   const maxW = Math.min(viewW, 64 * rootFs);
   const padX = (sm ? 1.5 : 1) * rootFs;
   const contentLeft = Math.max(0, (viewW - maxW) / 2);
-  const left = contentLeft + maxW - padX - posterW;
+  const left = contentLeft + padX;
   return { top, left, width: posterW, height: posterH };
 }
 

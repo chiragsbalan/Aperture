@@ -144,11 +144,14 @@ export function AccountPanel() {
         </div>
       </dl>
 
-      <nav aria-label="Account" className="space-y-1">
+      <nav
+        aria-label="Account"
+        className="divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]"
+      >
         <Link
           href="/library"
           aria-current={pathname.startsWith('/library') ? 'page' : undefined}
-          className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 py-3 text-foreground transition hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-soft)]"
+          className="flex items-center justify-between py-3 text-foreground transition hover:text-accent"
         >
           Library
           <span className="text-sm text-muted">Watchlist, lists & diary</span>
@@ -156,7 +159,7 @@ export function AccountPanel() {
         <Link
           href="/settings"
           aria-current={pathname === '/settings' ? 'page' : undefined}
-          className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 py-3 text-foreground transition hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-soft)]"
+          className="flex items-center justify-between py-3 text-foreground transition hover:text-accent"
         >
           Settings
           <span className="text-sm text-muted">Preferences</span>

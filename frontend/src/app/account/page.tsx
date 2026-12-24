@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 
 export default function AccountPage() {
   return (
-    <div className="layout-shell shell-atmosphere relative flex min-h-dvh flex-col items-center justify-center">
+    <div className="layout-shell light-leak relative flex min-h-dvh flex-col items-center justify-center">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -14,10 +14,12 @@ export default function AccountPage() {
         id="main-content"
         className="layout-content motion-fade-rise relative z-[1]"
       >
-        <h1 className="type-page-lg text-foreground">Profile</h1>
-        <p className="mt-2 text-muted">
-          Your library, account details, and settings.
-        </p>
+        <div className="page-head page-head-rule">
+          <h1 className="type-page-lg text-foreground">Profile</h1>
+          <p className="mt-2 text-muted">
+            Your library, account details, and settings.
+          </p>
+        </div>
         <Suspense fallback={<FormSkeleton rows={3} />}>
           <AccountPanel />
         </Suspense>

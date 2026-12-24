@@ -3,7 +3,10 @@
  */
 
 import { startTitlePosterFlight } from '@/lib/title-poster-flight';
-import { TITLE_POSTER_DATA_ATTR } from '@/lib/title-poster-morph';
+import {
+  rememberTitlePosterSourceRect,
+  TITLE_POSTER_DATA_ATTR,
+} from '@/lib/title-poster-morph';
 
 /**
  * Start the list→hero FLIP from a poster link.
@@ -29,6 +32,7 @@ export function beginTitlePosterNavigation(options: {
     height: rect.height,
   };
 
+  rememberTitlePosterSourceRect(options.contentId, from);
   startTitlePosterFlight({
     source,
     posterUrl: options.posterUrl,

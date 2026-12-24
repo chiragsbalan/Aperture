@@ -21,15 +21,17 @@ export function TitleActivityPage({
   initialTab: ActivityTab;
 }) {
   return (
-    <div className="shell-atmosphere relative flex min-h-dvh flex-col overflow-x-hidden">
+    <div className="light-leak relative flex min-h-dvh flex-col overflow-x-hidden">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
       <SiteHeader />
       <main id="main-content" className="relative z-[1] w-full">
         <div className="layout-content layout-shell-pad-top pb-16 text-left sm:pb-24">
-          <h1 className="type-page-lg text-foreground">{title}</h1>
-          <p className="mt-2 text-sm text-muted">Activity</p>
+          <div className="page-head">
+            <h1 className="type-page-lg text-foreground">{title}</h1>
+            <p className="mt-2 text-sm text-muted">Activity</p>
+          </div>
           <TitleActivityTabs
             kind={kind}
             contentId={contentId}

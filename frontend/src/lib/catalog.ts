@@ -673,3 +673,27 @@ export function resolveTvByTmdb(
 ): Promise<CatalogFetchResult<ResolveByTmdbResult>> {
   return resolveByTmdb('/api/v1/tv/resolve', tmdbId);
 }
+
+export interface FeaturedMovieBlurb {
+  contentId: string | null;
+  tagline: string | null;
+}
+
+/**
+ * Tagline for the signed-in home featured title.
+ * Resolve warms the catalog so the poster morph can use the UUID.
+ */
+export async function fetchFeaturedMovieBlurb(
+  tmdbId: number,
+): Promise<FeaturedMovieBlurb> {
+  const resolved = await resolveMovieByTmdb(tmdbId);
+  if (!resolved.ok) {
+    return { contentId: null, tagline: null };
+  }
+  const movie = await fetchMovie(resolved.data.id);
+  if (!movie.ok) {
+    return { contentId: resolved.data.id, tagline: null };
+  }
+  const tagline = movie.data.extras.tagline?.trim() || null;
+  return { contentId: movie.data.id, tagline };
+}

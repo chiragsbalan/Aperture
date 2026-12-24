@@ -1,7 +1,8 @@
 import { GuestLanding } from '@/components/guest-landing';
 import { HomeCatalogRails } from '@/components/home-catalog-rails';
 import { SiteHeader } from '@/components/site-header';
-import type { TopMovie } from '@/lib/catalog';
+import type { FeaturedMovieBlurb, TopMovie } from '@/lib/catalog';
+import type { HomeSideShelves } from '@/lib/library.server';
 
 interface HomeRails {
   inTheatres: TopMovie[];
@@ -10,9 +11,18 @@ interface HomeRails {
 }
 
 /** Signed-in ``/`` (rewritten). Not the public cached document. */
-export function SignedInHomeShell({ inTheatres, movies, shows }: HomeRails) {
+export function SignedInHomeShell({
+  inTheatres,
+  movies,
+  shows,
+  featuredBlurb = null,
+  shelves = null,
+}: HomeRails & {
+  featuredBlurb?: FeaturedMovieBlurb | null;
+  shelves?: HomeSideShelves | null;
+}) {
   return (
-    <div className="layout-shell shell-atmosphere relative flex min-h-dvh flex-col items-center">
+    <div className="layout-shell light-leak relative flex min-h-dvh flex-col items-center">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -22,13 +32,16 @@ export function SignedInHomeShell({ inTheatres, movies, shows }: HomeRails) {
           inTheatres={inTheatres}
           movies={movies}
           shows={shows}
+          showFeatured
+          featuredBlurb={featuredBlurb}
+          shelves={shelves}
         />
       </main>
     </div>
   );
 }
 
-/** Anonymous landing. Cached. Mosaic stays on charcoal. */
+/** Anonymous landing. Cached. Mosaic stays on the theme field. */
 export function GuestHomeShell({
   posters,
   inTheatres,

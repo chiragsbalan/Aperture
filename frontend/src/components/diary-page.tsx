@@ -143,8 +143,10 @@ export function DiaryPage() {
 
   return (
     <div className="layout-content motion-fade-rise text-left">
-      <h1 className="type-page-lg text-foreground">Diary</h1>
-      <p className="mt-2 text-muted">Your logged watches.</p>
+      <div className="page-head">
+        <h1 className="type-page-lg text-foreground">Diary</h1>
+        <p className="mt-2 text-muted">Your logged watches.</p>
+      </div>
       <LibraryNav />
 
       {state.status === 'loading' ? (

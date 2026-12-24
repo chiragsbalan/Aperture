@@ -38,6 +38,7 @@ type ResolveKind = 'movie' | 'tv';
 const RESOLVED_STORAGE_KEY = 'aperture:title-poster-resolved-v1';
 const LAST_MORPH_STORAGE_KEY = 'aperture:title-poster-last-morph-v1';
 const HERO_SNAPSHOT_STORAGE_KEY = 'aperture:title-poster-hero-snapshot-v1';
+const SOURCE_RECT_STORAGE_KEY = 'aperture:title-poster-source-rect-v1';
 
 export const TITLE_POSTER_DATA_ATTR = 'data-title-poster';
 
@@ -313,11 +314,108 @@ export function consumeTitlePosterHeroSnapshot(): TitlePosterHeroSnapshot | null
   return snapshot;
 }
 
+interface TitlePosterSourceRect {
+  contentId: string;
+  rect: {
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  };
+}
+
+/** Remember which list poster started the morph so Back can return to it. */
+export function rememberTitlePosterSourceRect(
+  contentId: string,
+  rect: TitlePosterSourceRect['rect'],
+): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    const payload: TitlePosterSourceRect = { contentId, rect };
+    window.sessionStorage.setItem(
+      SOURCE_RECT_STORAGE_KEY,
+      JSON.stringify(payload),
+    );
+  } catch {
+    // Ignore quota errors.
+  }
+}
+
+function peekTitlePosterSourceRect(): TitlePosterSourceRect | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(SOURCE_RECT_STORAGE_KEY);
+    if (raw == null || raw === '') {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as TitlePosterSourceRect;
+    if (
+      parsed == null ||
+      typeof parsed.contentId !== 'string' ||
+      parsed.rect == null ||
+      typeof parsed.rect.top !== 'number' ||
+      typeof parsed.rect.left !== 'number' ||
+      typeof parsed.rect.width !== 'number' ||
+      typeof parsed.rect.height !== 'number'
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function rectCenterDistance(
+  a: { top: number; left: number; width: number; height: number },
+  b: { top: number; left: number; width: number; height: number },
+): number {
+  const ax = a.left + a.width / 2;
+  const ay = a.top + a.height / 2;
+  const bx = b.left + b.width / 2;
+  const by = b.top + b.height / 2;
+  return Math.hypot(ax - bx, ay - by);
+}
+
 export function findTitlePosterElement(contentId: string): HTMLElement | null {
   if (typeof document === 'undefined') {
     return null;
   }
-  return document.querySelector<HTMLElement>(
-    `[${TITLE_POSTER_DATA_ATTR}="${CSS.escape(contentId)}"]`,
-  );
+  const matches = [
+    ...document.querySelectorAll<HTMLElement>(
+      `[${TITLE_POSTER_DATA_ATTR}="${CSS.escape(contentId)}"]`,
+    ),
+  ];
+  if (matches.length === 0) {
+    return null;
+  }
+  if (matches.length === 1) {
+    return matches[0];
+  }
+
+  const source = peekTitlePosterSourceRect();
+  if (source == null || source.contentId !== contentId) {
+    return matches[0];
+  }
+
+  let best = matches[0];
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const match of matches) {
+    const box = match.getBoundingClientRect();
+    const distance = rectCenterDistance(source.rect, {
+      top: box.top,
+      left: box.left,
+      width: box.width,
+      height: box.height,
+    });
+    if (distance < bestDistance) {
+      best = match;
+      bestDistance = distance;
+    }
+  }
+  return best;
 }

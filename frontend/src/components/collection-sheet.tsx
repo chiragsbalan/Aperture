@@ -221,7 +221,7 @@ export function CollectionSheet({
     >
       <div
         className={[
-          'search-overlay-backdrop absolute inset-0 bg-[rgba(12,11,9,0.62)] backdrop-blur-[6px]',
+          'search-overlay-backdrop absolute inset-0',
           leaving ? 'is-leaving' : '',
         ]
           .filter(Boolean)
@@ -250,7 +250,7 @@ export function CollectionSheet({
         <header className="overlay-header-rule flex items-center px-4 py-3">
           <h1
             id={titleId}
-            className="min-w-0 truncate font-display text-xl font-semibold tracking-tight text-foreground"
+            className="type-section min-w-0 truncate text-foreground"
           >
             {title}
           </h1>
