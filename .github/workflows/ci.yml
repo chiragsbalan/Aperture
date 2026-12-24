@@ -6,6 +6,8 @@ on:
     branches: [main]
 
 # Least privilege for GITHUB_TOKEN (jobs only need to read the repo).
+# Keep every CI job on GitHub-hosted runners. This repository is public, so
+# pull_request workflows must not run on the self-hosted CT 108 runner.
 permissions:
   contents: read
 
