@@ -29,6 +29,7 @@ def _clear_settings_cache() -> Iterator[None]:
     from app.core.cache import reset_cache
     from app.core.config import get_settings
     from app.library.rate_limit import (
+        reset_library_comment_rate_limit_fallback,
         reset_library_contains_rate_limit_fallback,
         reset_library_vote_rate_limit_fallback,
     )
@@ -45,6 +46,7 @@ def _clear_settings_cache() -> Iterator[None]:
     from app.users.rate_limit import (
         reset_username_availability_rate_limit_fallback,
         reset_users_public_rate_limit_fallback,
+        reset_users_suggest_rate_limit_fallback,
     )
 
     get_settings.cache_clear()
@@ -61,9 +63,11 @@ def _clear_settings_cache() -> Iterator[None]:
     reset_lists_rate_limit_fallback()
     reset_library_contains_rate_limit_fallback()
     reset_library_vote_rate_limit_fallback()
+    reset_library_comment_rate_limit_fallback()
     reset_metadata_rate_limit_fallback()
     reset_users_public_rate_limit_fallback()
     reset_username_availability_rate_limit_fallback()
+    reset_users_suggest_rate_limit_fallback()
     yield
     get_settings.cache_clear()
     reset_cache()
@@ -79,9 +83,11 @@ def _clear_settings_cache() -> Iterator[None]:
     reset_lists_rate_limit_fallback()
     reset_library_contains_rate_limit_fallback()
     reset_library_vote_rate_limit_fallback()
+    reset_library_comment_rate_limit_fallback()
     reset_metadata_rate_limit_fallback()
     reset_users_public_rate_limit_fallback()
     reset_username_availability_rate_limit_fallback()
+    reset_users_suggest_rate_limit_fallback()
 
 
 @pytest.fixture

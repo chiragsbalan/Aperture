@@ -132,6 +132,7 @@ class ReviewResponse(BaseModel):
     watched_at: date
     like_count: int
     dislike_count: int
+    comment_count: int = 0
     score: int
     author: ReviewAuthor
     viewer_vote: VoteValue | None = None
@@ -195,3 +196,55 @@ class WatchEntriesRatingsResponse(BaseModel):
     """Latest non-null diary rating per ``type:id`` (omits unrated / unknown)."""
 
     ratings: dict[str, float]
+
+
+class CreateReviewCommentBody(BaseModel):
+    """Post a top-level comment or a reply on an eligible review."""
+
+    body: str = Field(..., min_length=1, max_length=500)
+    parent_id: uuid.UUID | None = None
+    reply_to_username: str | None = Field(default=None, max_length=32)
+
+
+class CommentMention(BaseModel):
+    """Resolved @handle: text as written, live username for the profile href."""
+
+    username_at_write: str
+    username: str
+
+
+class CommentReplyTo(BaseModel):
+    """Live handle for the person this reply addresses."""
+
+    username: str
+    display_name: str | None = None
+
+
+class CommentResponse(BaseModel):
+    """One public review comment or reply (ADR-0020)."""
+
+    id: uuid.UUID
+    body: str
+    created_at: datetime
+    author: ReviewAuthor
+    reply_count: int = 0
+    reply_to: CommentReplyTo | None = None
+    mentions: list[CommentMention] = Field(default_factory=list)
+
+
+class CommentWindowResponse(BaseModel):
+    """Keyset window of comments or replies, oldest first."""
+
+    items: list[CommentResponse]
+    total: int
+    next_after_id: uuid.UUID | None = None
+
+    @model_serializer(mode='wrap')
+    def _omit_exhausted_cursor(
+        self,
+        serializer: Callable[[CommentWindowResponse], dict[str, object]],
+    ) -> dict[str, object]:
+        data = serializer(self)
+        if data.get('next_after_id') is None:
+            data.pop('next_after_id', None)
+        return data

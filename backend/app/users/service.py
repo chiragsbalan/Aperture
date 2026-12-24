@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -405,6 +406,23 @@ async def update_owned_profile(
     if refreshed is None or refreshed.username is None:
         raise ProfileNotFoundError('profile not found')
     return _to_owned(refreshed)
+
+
+async def suggest_users(
+    session: AsyncSession,
+    *,
+    query: str,
+    limit: int,
+) -> list[User]:
+    """Prefix-search live usernames for mention autocomplete."""
+    prefix = normalize_username(query)
+    if not re.fullmatch(r'[a-z0-9_]{2,32}', prefix):
+        return []
+    return await users_repository.suggest_usernames(
+        session,
+        prefix=prefix,
+        limit=limit,
+    )
 
 
 async def update_owned_preferences(

@@ -6,6 +6,7 @@
 - **Implements in:** `pc.1` Profile shell + public diary wall; `pc.2` public Watchlist + Lists tabs; later slices add reviews/follows/activity/stats under `/u/{username}/…`
 - **Amended:** 2026-08-05 (pc.2) — Watchlist/Lists nav; fixed system visibility; diary ratings cross-ref; shared public IP rate-limit bucket
 - **Amended:** 2026-09-15 (P4.2) — profile **Reviews** tab ships; Activity tab still stub; title Activity APIs join public IP bucket
+- **Amended:** 2026-09-15 (P4.3) — title review comment/reply GETs join the public IP bucket ([ADR-0020](ADR-0020-review-comments.md))
 
 ## Context
 
@@ -28,7 +29,7 @@ P1.4 shipped a minimal public profile (`GET /users/{username}` → username / di
 - `GET /api/v1/users/{username}/watch-entries` — **always public** diary page (includes optional `rating` / `note`). Soft-deleted / missing username → **404**. Owner mutate/list remains on `/api/v1/me/watch-entries` (see [ADR-0008](ADR-0008-personal-library-lists.md)).
 - `GET /api/v1/users/{username}/watchlist` — always-public watchlist page; empty when no system row exists (**no** lazy-create on public read).
 - `GET /api/v1/users/{username}/lists` — custom-list index only (owners see all; visitors see `public`).
-- **Public IP rate-limit bucket** (`users_public_rate_limit_*`, CacheBackend / Redis when available) covers: profile shell, public diary, public watchlist, public lists index, public by-id custom list GETs (`GET /lists/{id}`, `/items`), **and** title Activity GETs (`GET /movies|tv/{id}/reviews`, `/reviews/{entry_id}`, `/ratings`, `/lists`) plus `GET /users/{username}/reviews`. Trusted client IP — same pattern as search.
+- **Public IP rate-limit bucket** (`users_public_rate_limit_*`, CacheBackend / Redis when available) covers: profile shell, public diary, public watchlist, public lists index, public by-id custom list GETs (`GET /lists/{id}`, `/items`), **and** title Activity GETs (`GET /movies|tv/{id}/reviews`, `/reviews/{entry_id}`, `/reviews/{entry_id}/comments`, `/reviews/{entry_id}/comments/{comment_id}/replies`, `/ratings`, `/lists`) plus `GET /users/{username}/reviews`. Trusted client IP — same pattern as search. Signed-in username suggest (`GET /users/suggest`) uses a dedicated identity bucket, not this IP bucket ([ADR-0020](ADR-0020-review-comments.md)).
 
 ### Frontend
 

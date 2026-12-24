@@ -11,7 +11,12 @@ from sqlalchemy import and_, delete, func, literal, select, tuple_, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.library.models import ReviewVote, WatchEntry
+from app.library.models import (
+    ReviewComment,
+    ReviewCommentMention,
+    ReviewVote,
+    WatchEntry,
+)
 from app.metadata.models import ContentItem
 from app.users.models import User
 
@@ -610,3 +615,233 @@ async def apply_vote_count_delta(
     await session.execute(
         update(WatchEntry).where(WatchEntry.id == entry_id).values(**values)
     )
+
+
+async def apply_comment_count_delta(
+    session: AsyncSession,
+    *,
+    entry_id: uuid.UUID,
+    delta: int,
+) -> None:
+    """Adjust denormalized comment_count in the same transaction."""
+    if delta == 0:
+        return
+    await session.execute(
+        update(WatchEntry)
+        .where(WatchEntry.id == entry_id)
+        .values(comment_count=WatchEntry.comment_count + delta)
+    )
+
+
+async def apply_reply_count_delta(
+    session: AsyncSession,
+    *,
+    comment_id: uuid.UUID,
+    delta: int,
+) -> None:
+    """Adjust denormalized reply_count on a top-level comment."""
+    if delta == 0:
+        return
+    await session.execute(
+        update(ReviewComment)
+        .where(ReviewComment.id == comment_id)
+        .values(reply_count=ReviewComment.reply_count + delta)
+    )
+
+
+async def insert_review_comment(
+    session: AsyncSession,
+    *,
+    watch_entry_id: uuid.UUID,
+    author_user_id: uuid.UUID,
+    body: str,
+    parent_id: uuid.UUID | None,
+    reply_to_user_id: uuid.UUID | None,
+) -> ReviewComment:
+    """Insert a top-level comment or reply."""
+    row = ReviewComment(
+        watch_entry_id=watch_entry_id,
+        author_user_id=author_user_id,
+        body=body,
+        parent_id=parent_id,
+        reply_to_user_id=reply_to_user_id,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def insert_comment_mentions(
+    session: AsyncSession,
+    *,
+    comment_id: uuid.UUID,
+    mentions: list[tuple[uuid.UUID, str]],
+) -> None:
+    """Persist unique (comment, user) mention rows."""
+    seen: set[uuid.UUID] = set()
+    for user_id, username_at_write in mentions:
+        if user_id in seen:
+            continue
+        seen.add(user_id)
+        session.add(
+            ReviewCommentMention(
+                comment_id=comment_id,
+                user_id=user_id,
+                username_at_write=username_at_write,
+            )
+        )
+    if seen:
+        await session.flush()
+
+
+async def get_review_comment(
+    session: AsyncSession,
+    *,
+    comment_id: uuid.UUID,
+) -> ReviewComment | None:
+    """Return a comment row by id."""
+    result = await session.execute(
+        select(ReviewComment).where(ReviewComment.id == comment_id)
+    )
+    return result.scalar_one_or_none()
+
+
+async def get_review_comment_for_update(
+    session: AsyncSession,
+    *,
+    comment_id: uuid.UUID,
+) -> ReviewComment | None:
+    """Lock a comment row for delete or reply-count update."""
+    result = await session.execute(
+        select(ReviewComment).where(ReviewComment.id == comment_id).with_for_update()
+    )
+    return result.scalar_one_or_none()
+
+
+async def delete_review_comment(
+    session: AsyncSession,
+    *,
+    comment: ReviewComment,
+) -> None:
+    """Hard-delete a comment (CASCADE replies when top-level)."""
+    await session.delete(comment)
+    await session.flush()
+
+
+async def count_review_comments(
+    session: AsyncSession,
+    *,
+    watch_entry_id: uuid.UUID,
+    parent_id: uuid.UUID | None,
+) -> int:
+    """Count live-author comments at one thread level."""
+    stmt = (
+        select(func.count())
+        .select_from(ReviewComment)
+        .join(User, User.id == ReviewComment.author_user_id)
+        .where(
+            ReviewComment.watch_entry_id == watch_entry_id,
+            User.deleted_at.is_(None),
+            User.username.is_not(None),
+        )
+    )
+    if parent_id is None:
+        stmt = stmt.where(ReviewComment.parent_id.is_(None))
+    else:
+        stmt = stmt.where(ReviewComment.parent_id == parent_id)
+    result = await session.execute(stmt)
+    return int(result.scalar_one())
+
+
+async def list_review_comment_window(
+    session: AsyncSession,
+    *,
+    watch_entry_id: uuid.UUID,
+    parent_id: uuid.UUID | None,
+    after_id: uuid.UUID | None,
+    limit: int,
+) -> list[ReviewComment]:
+    """Oldest-first keyset window of live-author comments."""
+    stmt = (
+        select(ReviewComment)
+        .join(User, User.id == ReviewComment.author_user_id)
+        .where(
+            ReviewComment.watch_entry_id == watch_entry_id,
+            User.deleted_at.is_(None),
+            User.username.is_not(None),
+        )
+        .order_by(ReviewComment.created_at.asc(), ReviewComment.id.asc())
+        .limit(limit)
+    )
+    if parent_id is None:
+        stmt = stmt.where(ReviewComment.parent_id.is_(None))
+    else:
+        stmt = stmt.where(ReviewComment.parent_id == parent_id)
+    if after_id is not None:
+        cursor_created = (
+            select(ReviewComment.created_at)
+            .where(ReviewComment.id == after_id)
+            .scalar_subquery()
+        )
+        cursor_id = (
+            select(ReviewComment.id)
+            .where(ReviewComment.id == after_id)
+            .scalar_subquery()
+        )
+        stmt = stmt.where(
+            tuple_(ReviewComment.created_at, ReviewComment.id)
+            > tuple_(cursor_created, cursor_id)
+        )
+    result = await session.execute(stmt)
+    return list(result.scalars().all())
+
+
+async def list_users_by_ids(
+    session: AsyncSession,
+    user_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, User]:
+    """Load users by id, including soft-deleted rows."""
+    if not user_ids:
+        return {}
+    result = await session.execute(select(User).where(User.id.in_(user_ids)))
+    return {user.id: user for user in result.scalars().all()}
+
+
+async def list_live_users_by_usernames(
+    session: AsyncSession,
+    usernames: list[str],
+) -> dict[str, User]:
+    """Map normalized live usernames to user rows."""
+    if not usernames:
+        return {}
+    result = await session.execute(
+        select(User).where(
+            User.username.in_(usernames),
+            User.deleted_at.is_(None),
+        )
+    )
+    out: dict[str, User] = {}
+    for user in result.scalars().all():
+        if user.username is not None:
+            out[user.username] = user
+    return out
+
+
+async def list_mentions_for_comments(
+    session: AsyncSession,
+    comment_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, list[ReviewCommentMention]]:
+    """Group mention rows by comment id."""
+    if not comment_ids:
+        return {}
+    result = await session.execute(
+        select(ReviewCommentMention).where(
+            ReviewCommentMention.comment_id.in_(comment_ids)
+        )
+    )
+    grouped: dict[uuid.UUID, list[ReviewCommentMention]] = {
+        comment_id: [] for comment_id in comment_ids
+    }
+    for row in result.scalars().all():
+        grouped.setdefault(row.comment_id, []).append(row)
+    return grouped

@@ -49,6 +49,7 @@ ADR-0016-interim-search-recall.md
 ADR-0017-person-profile-enrichment.md
 ADR-0018-username-availability-check.md
 ADR-0019-watch-log-as-review.md
+ADR-0020-review-comments.md
 ```
 
 Zero-padded four-digit ids match PLAN.md. Accepted ADRs:
@@ -73,6 +74,7 @@ Zero-padded four-digit ids match PLAN.md. Accepted ADRs:
 | [ADR-0017](ADR-0017-person-profile-enrichment.md) | Person profile hybrid enrich (Known for poster grid ≤30, text filmography timeline, Redis/TMDb + capped PG fallback) |
 | [ADR-0018](ADR-0018-username-availability-check.md) | Protected BFF username live-availability: exact Postgres + optional DIY bloom same slice; reclaim soft-deleted later |
 | [ADR-0019](ADR-0019-watch-log-as-review.md) | Watch-log-as-review + title Activity (Similar/Reviews/Ratings/Lists tabs, APIs, profile Reviews; ADR-0015 title score unchanged) |
+| [ADR-0020](ADR-0020-review-comments.md) | Review comments: two-level threads, mentions, keyset windows of 10 (P4.3) |
 
 Reserved / not yet written: **ADR-0007** — OpenSearch hosting (due at P5 exit per PLAN).
 ## Template
