@@ -104,9 +104,7 @@ async def suggest_usernames(
     limit: int,
 ) -> list[User]:
     """Prefix-match live usernames (underscore escaped for LIKE)."""
-    escaped = (
-        prefix.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
-    )
+    escaped = prefix.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
     pattern = f'{escaped}%'
     result = await session.execute(
         select(User)
