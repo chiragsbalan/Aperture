@@ -10,7 +10,7 @@ interface HomeFeaturedTitleProps {
 }
 
 /**
- * Featured Now in theatres title above the home rails. Poster morphs via
+ * Featured weekly headliner above the home rails. Poster morphs via
  * ``TitleNavPoster``; copy stays beside the art. Title, year, and tagline
  * scale to keep the tagline inside the poster height.
  */
@@ -41,7 +41,7 @@ export function HomeFeaturedTitle({
       >
         <HomeFeaturedCopy>
           <p className="home-featured-kicker type-eyebrow text-muted">
-            Now in theatres
+            Featured this week
           </p>
           <HeadingTag
             id="home-featured-heading"

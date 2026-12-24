@@ -1,7 +1,14 @@
 import { HomeCatalogRail } from '@/components/home-catalog-rail';
 import { HomeFeaturedTitle } from '@/components/home-featured-title';
+import {
+  HomeDiaryShelf,
+  HomeFollowingShelf,
+  HomeRecommendedShelf,
+  HomeSideShelf,
+} from '@/components/home-side-shelf';
 import type { FeaturedMovieBlurb, TopMovie } from '@/lib/catalog';
 import { HOME_CATALOG_RAIL_HEADINGS } from '@/lib/home-shell';
+import type { HomeSideShelves } from '@/lib/library.server';
 import { BROWSE_SHELF_ROUTES } from '@/lib/title-shelf';
 
 interface HomeCatalogRailsProps {
@@ -13,6 +20,8 @@ interface HomeCatalogRailsProps {
   /** Signed-in home: featured first Now in theatres title above the rails. */
   showFeatured?: boolean;
   featuredBlurb?: FeaturedMovieBlurb | null;
+  /** Signed-in home: watchlist, diary, Recommended placeholder, dummy Following. */
+  shelves?: HomeSideShelves | null;
 }
 
 /**
@@ -26,13 +35,15 @@ export function HomeCatalogRails({
   firstHeadingLevel = 'h1',
   showFeatured = false,
   featuredBlurb = null,
+  shelves = null,
 }: HomeCatalogRailsProps) {
   const [theatresHeading, moviesHeading, showsHeading] =
     HOME_CATALOG_RAIL_HEADINGS;
   const featured = showFeatured ? inTheatres[0] : undefined;
   const theatresHeadingLevel = featured != null ? 'h2' : firstHeadingLevel;
+  const showShelves = shelves != null;
 
-  return (
+  const body = (
     <div className="layout-content motion-fade-rise relative z-[1] space-y-12 text-left sm:space-y-16">
       {featured != null ? (
         <HomeFeaturedTitle
@@ -69,6 +80,35 @@ export function HomeCatalogRails({
         kind="tv"
         seeAllHref={BROWSE_SHELF_ROUTES.topTv}
       />
+    </div>
+  );
+
+  if (!showShelves || shelves == null) {
+    return body;
+  }
+
+  return (
+    <div className="home-side-stage">
+      <div className="home-side-rail home-side-rail-left">
+        <HomeSideShelf
+          label="Watchlist"
+          href="/library/watchlist"
+          items={shelves.watchlist}
+          emptyMessage="Nothing saved yet."
+        />
+        <HomeRecommendedShelf items={shelves.recommended} />
+      </div>
+      {body}
+      <div className="home-side-rail home-side-rail-right">
+        <HomeDiaryShelf entries={shelves.diary} />
+        <HomeFollowingShelf
+          items={
+            shelves.watchlist.length > 0 || shelves.diary.length > 0
+              ? shelves.following
+              : []
+          }
+        />
+      </div>
     </div>
   );
 }

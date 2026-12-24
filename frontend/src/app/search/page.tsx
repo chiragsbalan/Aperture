@@ -21,7 +21,7 @@ export default async function SearchPage({
   const initial = q.trim().length > 0 ? await fetchSearchServer(q) : null;
 
   return (
-    <div className="shell-atmosphere relative min-h-screen">
+    <div className="light-leak relative min-h-screen">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

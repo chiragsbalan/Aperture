@@ -29,6 +29,15 @@ export interface LibraryContentSummary {
   poster_url: string | null;
 }
 
+/** TMDb title used by signed-in home Recommended / Following placeholders. */
+export interface HomePlaceholderTitle {
+  tmdbId: number;
+  kind: 'movie' | 'tv';
+  title: string;
+  year: number | null;
+  posterUrl: string | null;
+}
+
 export interface LibraryListItem {
   item_id: string;
   position: number;

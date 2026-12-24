@@ -2,6 +2,7 @@ import { GuestLanding } from '@/components/guest-landing';
 import { HomeCatalogRails } from '@/components/home-catalog-rails';
 import { SiteHeader } from '@/components/site-header';
 import type { FeaturedMovieBlurb, TopMovie } from '@/lib/catalog';
+import type { HomeSideShelves } from '@/lib/library.server';
 
 interface HomeRails {
   inTheatres: TopMovie[];
@@ -15,9 +16,13 @@ export function SignedInHomeShell({
   movies,
   shows,
   featuredBlurb = null,
-}: HomeRails & { featuredBlurb?: FeaturedMovieBlurb | null }) {
+  shelves = null,
+}: HomeRails & {
+  featuredBlurb?: FeaturedMovieBlurb | null;
+  shelves?: HomeSideShelves | null;
+}) {
   return (
-    <div className="layout-shell shell-atmosphere relative flex min-h-dvh flex-col items-center">
+    <div className="layout-shell light-leak relative flex min-h-dvh flex-col items-center">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -29,6 +34,7 @@ export function SignedInHomeShell({
           shows={shows}
           showFeatured
           featuredBlurb={featuredBlurb}
+          shelves={shelves}
         />
       </main>
     </div>

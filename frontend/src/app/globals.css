@@ -1069,8 +1069,8 @@
   }
 
   /*
-   * Flat page field. Glow tokens stay transparent; a light vignette keeps
-   * the bottom edge from going dead-flat.
+   * Flat page field for the signed-out landing and movie/TV title pages.
+   * A light vignette keeps the bottom edge from going dead-flat.
    */
   .shell-atmosphere {
     background:
@@ -1078,8 +1078,258 @@
       var(--color-bg);
   }
 
+  /*
+   * App-wide light leaks, except the signed-out landing and movie/TV title
+   * pages. Positions come from ``--leak-*`` on ``<html>``. The leak field
+   * stays pinned to the viewport so every spot remains on screen while the
+   * page scrolls.
+   */
+  .light-leak {
+    position: relative;
+    isolation: isolate;
+    background: var(--color-bg);
+  }
+
+  .light-leak::before {
+    content: '';
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(
+        ellipse 55% 40% at var(--leak-1-x, 0%) var(--leak-1-y, 0%),
+        color-mix(in srgb, var(--color-accent) 34%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        ellipse 50% 38% at var(--leak-2-x, 100%) var(--leak-2-y, 8%),
+        color-mix(in srgb, var(--color-rating-orange) 30%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        ellipse 40% 30% at var(--leak-3-x, 88%) var(--leak-3-y, 100%),
+        color-mix(in srgb, var(--color-accent) 28%, transparent),
+        transparent 58%
+      ),
+      linear-gradient(180deg, transparent 60%, var(--bg-vignette));
+  }
+
   .shell-atmosphere-mosaic {
     background: var(--color-bg);
+  }
+
+  .home-bg-preview {
+    overflow-x: hidden;
+    background:
+      linear-gradient(180deg, transparent 42%, var(--bg-vignette)),
+      var(--color-bg);
+  }
+
+  .home-bg-preview-layer {
+    display: none;
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+
+  .home-bg-preview[data-bg='grain'] .home-bg-preview-grain,
+  .home-bg-preview[data-bg='wash'] .home-bg-preview-wash,
+  .home-bg-preview[data-bg='light'] .home-bg-preview-light,
+  .home-bg-preview[data-bg='iris'] .home-bg-preview-iris,
+  .home-bg-preview[data-bg='projector'] .home-bg-preview-projector,
+  .home-bg-preview[data-bg='mosaic'] .home-bg-preview-mosaic,
+  .home-bg-preview[data-bg='gate'] .home-bg-preview-gate,
+  .home-bg-preview[data-bg='leak'] .home-bg-preview-leak {
+    display: block;
+  }
+
+  .home-bg-preview-grain {
+    opacity: 0.22;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+  }
+
+  [data-theme='dark'] .home-bg-preview-grain {
+    mix-blend-mode: soft-light;
+  }
+
+  .home-bg-preview-wash {
+    background-position: center 8%;
+    background-repeat: no-repeat;
+    background-size: min(42rem, 90vw);
+    filter: blur(48px) saturate(1.15);
+    opacity: 0.38;
+  }
+
+  .home-bg-preview-wash::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 28%, var(--color-bg) 72%);
+  }
+
+  .home-bg-preview-light {
+    background:
+      radial-gradient(
+        ellipse 80% 42% at 50% -8%,
+        var(--color-accent-soft),
+        transparent 68%
+      ),
+      linear-gradient(180deg, transparent 50%, var(--bg-vignette));
+  }
+
+  .home-bg-preview[data-bg='well'] .layout-content {
+    background: var(--color-bg-elevated);
+    box-shadow: 0 0 0 1px var(--color-border);
+  }
+
+  .home-bg-preview-iris {
+    background:
+      radial-gradient(
+        circle at 50% 38%,
+        transparent 0 7.5rem,
+        color-mix(in srgb, var(--color-fg) 22%, transparent) 7.55rem 7.7rem,
+        transparent 7.75rem 11rem,
+        color-mix(in srgb, var(--color-fg) 18%, transparent) 11.05rem 11.2rem,
+        transparent 11.25rem 15.5rem,
+        color-mix(in srgb, var(--color-accent) 42%, transparent) 15.55rem 15.75rem,
+        transparent 15.8rem
+      ),
+      var(--color-bg);
+  }
+
+  .home-bg-preview-iris::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 52%, var(--color-bg));
+  }
+
+  .home-bg-preview-projector {
+    background:
+      radial-gradient(
+        ellipse 18% 70% at 50% -10%,
+        var(--color-accent-soft),
+        transparent 70%
+      ),
+      conic-gradient(
+        from 200deg at 50% -8%,
+        transparent 0 38%,
+        var(--color-accent-soft) 46%,
+        transparent 54% 100%
+      ),
+      radial-gradient(
+        ellipse 90% 50% at 50% 110%,
+        var(--bg-vignette),
+        transparent 60%
+      ),
+      var(--color-bg);
+  }
+
+  .home-bg-preview-mosaic {
+    overflow: hidden;
+    background: var(--color-bg);
+  }
+
+  .home-bg-preview-mosaic-layer {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    align-content: start;
+    gap: 1px;
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  }
+
+  .home-bg-preview-mosaic-layer > li {
+    aspect-ratio: 2 / 3;
+    background-position: center;
+    background-size: cover;
+  }
+
+  .home-bg-preview-mosaic::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-bg) 42%, transparent),
+      color-mix(in srgb, var(--color-bg) 78%, transparent) 46%,
+      var(--color-bg) 82%
+    );
+  }
+
+  .home-bg-preview-gate {
+    background:
+      repeating-linear-gradient(
+        180deg,
+        transparent 0 1.15rem,
+        color-mix(in srgb, var(--color-fg) 22%, transparent) 1.15rem 1.75rem,
+        transparent 1.75rem 2.9rem
+      ),
+      var(--color-bg);
+    background-size: 1.15rem 100%, 100% 100%;
+    background-position: 0.65rem 0, 0 0;
+    background-repeat: repeat-y, no-repeat;
+  }
+
+  .home-bg-preview-gate::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0.65rem;
+    bottom: 0;
+    width: 1.15rem;
+    background: repeating-linear-gradient(
+      180deg,
+      transparent 0 1.15rem,
+      color-mix(in srgb, var(--color-fg) 22%, transparent) 1.15rem 1.75rem,
+      transparent 1.75rem 2.9rem
+    );
+  }
+
+  .home-bg-preview-leak {
+    background:
+      radial-gradient(
+        ellipse 55% 40% at var(--leak-1-x, 0%) var(--leak-1-y, 0%),
+        color-mix(in srgb, var(--color-accent) 34%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        ellipse 50% 38% at var(--leak-2-x, 100%) var(--leak-2-y, 8%),
+        color-mix(in srgb, var(--color-rating-orange) 30%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        ellipse 40% 30% at var(--leak-3-x, 88%) var(--leak-3-y, 100%),
+        color-mix(in srgb, var(--color-accent) 28%, transparent),
+        transparent 58%
+      ),
+      linear-gradient(180deg, transparent 60%, var(--bg-vignette)),
+      var(--color-bg);
+  }
+
+  .home-bg-preview-switch {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    justify-content: center;
+    padding: 0.65rem;
+  }
+
+  .home-bg-preview-switch .btn {
+    min-height: 2.25rem;
+    padding-inline: 0.7rem;
+    font-size: var(--text-xs);
   }
 
   /* Camera-iris mark used on the guest landing. */
@@ -1171,6 +1421,186 @@
       var(--home-featured-tagline-size) * var(--home-featured-meta-fit)
     );
     line-height: 1.15;
+  }
+
+  .home-side-stage {
+    width: 100%;
+  }
+
+  .home-side-rail,
+  .home-side-shelf {
+    --home-side-poster-width: 4.5rem;
+    display: none;
+  }
+
+  .home-side-shelf-label {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: var(--tracking-wider);
+    text-transform: uppercase;
+    color: var(--color-fg-muted);
+    text-decoration: none;
+  }
+
+  .home-side-shelf-label:hover {
+    color: var(--color-fg);
+  }
+
+  .home-side-shelf-more {
+    display: inline-block;
+    margin-top: 0.65rem;
+    font-size: var(--text-sm);
+    color: var(--color-fg-muted);
+    text-decoration: none;
+    text-underline-offset: 2px;
+  }
+
+  .home-side-shelf-more:hover {
+    color: var(--color-fg);
+    text-decoration: underline;
+  }
+
+  .home-side-shelf-pair {
+    display: grid;
+    grid-template-columns: repeat(2, var(--home-side-poster-width));
+    gap: 0.5rem;
+    margin: 0.65rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .home-side-diary-list {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0.65rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .home-side-diary-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .home-side-diary-art {
+    display: block;
+    width: var(--home-side-poster-width);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .home-side-diary-meta {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .home-side-diary-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.4rem;
+  }
+
+  .home-side-diary-copy {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-xs);
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .home-side-diary-day {
+    flex-shrink: 0;
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+
+  .home-side-diary-stars {
+    margin-top: 0.3rem;
+  }
+
+  .home-side-diary-stars svg {
+    font-size: 0.875rem;
+  }
+
+  .home-side-follow-note,
+  .home-side-shelf-empty {
+    margin: 0.45rem 0 0;
+    font-size: var(--text-xs);
+    line-height: 1.3;
+    color: var(--color-fg-muted);
+  }
+
+  .home-side-follow-title {
+    margin: 0.15rem 0 0;
+    overflow: hidden;
+    font-size: var(--text-xs);
+    line-height: 1.3;
+    color: var(--color-fg-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 100rem) {
+    .home-side-stage {
+      display: grid;
+      grid-template-columns:
+        minmax(0, 1fr)
+        min(100%, var(--layout-content-max))
+        minmax(0, 1fr);
+      align-items: start;
+      column-gap: 1.25rem;
+      padding-inline: 1rem;
+    }
+
+    .home-side-stage > .layout-content {
+      max-width: none;
+    }
+
+    .home-side-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 2.75rem;
+      padding-top: 0.15rem;
+    }
+
+    .home-side-rail-left {
+      justify-self: center;
+      width: min(100%, 9.5rem);
+    }
+
+    .home-side-rail-right {
+      justify-self: center;
+      width: min(100%, 15.5rem);
+    }
+
+    .home-side-shelf {
+      display: block;
+      width: 100%;
+    }
+
+    .home-side-shelf:not([data-ready]) {
+      max-height: calc(50vh - var(--layout-shell-pad-y));
+      overflow: hidden;
+    }
+
+    .home-side-shelf[data-ready] .is-shelf-overflow {
+      display: none;
+    }
+
+    .home-side-shelf.is-measuring .home-side-shelf-pair > .is-shelf-overflow {
+      display: list-item;
+    }
+
+    .home-side-shelf.is-measuring .home-side-diary-row.is-shelf-overflow {
+      display: flex;
+    }
   }
 
   @media (min-width: 640px) {

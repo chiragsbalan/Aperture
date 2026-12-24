@@ -50,10 +50,12 @@ export function PosterGridSkeleton({
 /** Horizontal home rail placeholders (3 rails). */
 export function HomeRailsSkeleton({
   featured = false,
+  shelves = false,
 }: {
   featured?: boolean;
+  shelves?: boolean;
 } = {}) {
-  return (
+  const body = (
     <div
       className="layout-content layout-shell-pad-top space-y-10 pb-16 sm:space-y-14 sm:pb-24"
       role="status"
@@ -87,6 +89,74 @@ export function HomeRailsSkeleton({
           </ul>
         </section>
       ))}
+    </div>
+  );
+
+  if (!shelves) {
+    return body;
+  }
+
+  return (
+    <div className="home-side-stage">
+      <div className="home-side-rail home-side-rail-left" aria-hidden>
+        <div className="home-side-shelf">
+          <SkeletonBlock className="h-3 w-16 rounded-sm" />
+          <div className="home-side-shelf-pair">
+            {Array.from({ length: 6 }, (_, index) => (
+              <SkeletonPoster key={index} />
+            ))}
+          </div>
+          <SkeletonBlock className="mt-3 h-3 w-16 rounded-sm" />
+        </div>
+        <div className="home-side-shelf home-side-shelf-recommended">
+          <SkeletonBlock className="h-3 w-20 rounded-sm" />
+          <SkeletonBlock className="mt-2 h-3 w-28 rounded-sm" />
+          <div className="home-side-shelf-pair">
+            {Array.from({ length: 6 }, (_, index) => (
+              <SkeletonPoster key={index} />
+            ))}
+          </div>
+          <SkeletonBlock className="mt-3 h-3 w-16 rounded-sm" />
+        </div>
+      </div>
+      {body}
+      <div className="home-side-rail home-side-rail-right" aria-hidden>
+        <div className="home-side-shelf home-side-shelf-diary">
+          <SkeletonBlock className="h-3 w-12 rounded-sm" />
+          <ul className="home-side-diary-list">
+            {Array.from({ length: 3 }, (_, index) => (
+              <li key={index} className="home-side-diary-row">
+                <div className="home-side-diary-art">
+                  <SkeletonPoster />
+                </div>
+                <div className="home-side-diary-meta space-y-1.5">
+                  <SkeletonBlock className="h-3 w-[85%] rounded-sm" />
+                  <SkeletonBlock className="h-3 w-1/2 rounded-sm" />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <SkeletonBlock className="mt-3 h-3 w-16 rounded-sm" />
+        </div>
+        <div className="home-side-shelf home-side-shelf-follow">
+          <SkeletonBlock className="h-3 w-16 rounded-sm" />
+          <SkeletonBlock className="mt-2 h-3 w-28 rounded-sm" />
+          <ul className="home-side-diary-list">
+            {Array.from({ length: 3 }, (_, index) => (
+              <li key={index} className="home-side-diary-row">
+                <div className="home-side-diary-art">
+                  <SkeletonPoster />
+                </div>
+                <div className="home-side-diary-meta space-y-1.5">
+                  <SkeletonBlock className="h-3 w-[70%] rounded-sm" />
+                  <SkeletonBlock className="h-3 w-1/2 rounded-sm" />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <SkeletonBlock className="mt-3 h-3 w-16 rounded-sm" />
+        </div>
+      </div>
     </div>
   );
 }
