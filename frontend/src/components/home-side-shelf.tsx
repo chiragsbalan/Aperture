@@ -142,17 +142,12 @@ export function HomeSideShelf({
           <ul className="home-side-shelf-pair" inert={measuring}>
             {items.map((item, index) => {
               const ariaLabel =
-                item.year != null
-                  ? `${item.title} (${item.year})`
-                  : item.title;
-              const overflow =
-                visibleCount != null && index >= visibleCount;
+                item.year != null ? `${item.title} (${item.year})` : item.title;
+              const overflow = visibleCount != null && index >= visibleCount;
               return (
                 <li
                   key={`${item.type}:${item.id}`}
-                  className={
-                    overflow ? 'min-w-0 is-shelf-overflow' : 'min-w-0'
-                  }
+                  className={overflow ? 'min-w-0 is-shelf-overflow' : 'min-w-0'}
                   inert={overflow}
                 >
                   <TitleNavPoster
@@ -206,9 +201,7 @@ export function HomeDiaryShelf({
         Diary
       </Link>
       {failed ? (
-        <p className="home-side-shelf-empty">
-          Diary is unavailable right now.
-        </p>
+        <p className="home-side-shelf-empty">Diary is unavailable right now.</p>
       ) : entries.length > 0 ? (
         <>
           <ul className="home-side-diary-list" inert={measuring}>
@@ -218,8 +211,7 @@ export function HomeDiaryShelf({
                 entry.content.year != null
                   ? `${entry.content.title} (${entry.content.year})`
                   : entry.content.title;
-              const overflow =
-                visibleCount != null && index >= visibleCount;
+              const overflow = visibleCount != null && index >= visibleCount;
               return (
                 <li
                   key={entry.id}

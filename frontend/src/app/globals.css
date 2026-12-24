@@ -1139,11 +1139,7 @@
       1.15rem + 4.2vw,
       var(--text-title-at-md)
     );
-    --home-featured-year-size: clamp(
-      0.75rem,
-      0.62rem + 0.55vw,
-      var(--text-sm)
-    );
+    --home-featured-year-size: clamp(0.75rem, 0.62rem + 0.55vw, var(--text-sm));
     --home-featured-tagline-size: clamp(
       var(--text-eyebrow),
       0.52rem + 0.55vw,

@@ -103,10 +103,7 @@ export function HomeCatalogRails({
       </div>
       {body}
       <div className="home-side-rail home-side-rail-right">
-        <HomeDiaryShelf
-          entries={shelves.diary}
-          failed={shelves.diaryFailed}
-        />
+        <HomeDiaryShelf entries={shelves.diary} failed={shelves.diaryFailed} />
         <HomeComingSoonShelf label="Following" />
       </div>
     </div>
