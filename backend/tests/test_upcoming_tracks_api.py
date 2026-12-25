@@ -11,6 +11,7 @@ from app.core.db import dispose_db, init_db, session_scope
 from app.main import app
 from app.metadata import repository as metadata_repository
 from app.metadata.ingest import seed_from_fixtures
+from app.upcoming import service as upcoming_service
 from fastapi.testclient import TestClient
 
 
@@ -199,6 +200,162 @@ def test_calendar_includes_future_movie_and_omits_past(
     assert rail.status_code == 200, rail.text
     assert any(item['id'] == str(movie_id) for item in rail.json()['items'])
     asyncio.run(_set_release(previous))
+
+
+@pytest.mark.integration
+def test_track_limit_rejects_second_distinct_target(
+    api_client: TestClient,
+    seeded_ids: dict[str, uuid.UUID],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(upcoming_service, 'MAX_TRACKS', 1)
+    token, _username = _register(api_client)
+    movie_id = str(seeded_ids['movie'])
+    tv_id = str(seeded_ids['tv'])
+
+    first = api_client.post(
+        '/api/v1/me/upcoming/tracks',
+        headers=_auth(token),
+        json={'type': 'movie', 'id': movie_id},
+    )
+    assert first.status_code == 204, first.text
+
+    # Same target stays idempotent even at the soft cap.
+    again = api_client.post(
+        '/api/v1/me/upcoming/tracks',
+        headers=_auth(token),
+        json={'type': 'movie', 'id': movie_id},
+    )
+    assert again.status_code == 204, again.text
+
+    overflow = api_client.post(
+        '/api/v1/me/upcoming/tracks',
+        headers=_auth(token),
+        json={'type': 'tv', 'id': tv_id},
+    )
+    assert overflow.status_code == 422, overflow.text
+    assert overflow.json()['detail'] == 'Track limit reached'
+
+
+@pytest.mark.integration
+def test_track_unknown_target_returns_404(
+    api_client: TestClient,
+    seeded_ids: dict[str, uuid.UUID],
+) -> None:
+    del seeded_ids
+    token, _username = _register(api_client)
+    unknown_id = str(uuid.uuid4())
+
+    missing = api_client.post(
+        '/api/v1/me/upcoming/tracks',
+        headers=_auth(token),
+        json={'type': 'movie', 'id': unknown_id},
+    )
+    assert missing.status_code == 404, missing.text
+    assert missing.json()['detail'] == 'Target not found'
+
+
+@pytest.mark.integration
+def test_guest_401_on_upcoming_read_and_delete_routes(
+    api_client: TestClient,
+    seeded_ids: dict[str, uuid.UUID],
+) -> None:
+    movie_id = str(seeded_ids['movie'])
+    today = date.today()
+
+    deleted = api_client.delete(
+        '/api/v1/me/upcoming/tracks',
+        params={'type': 'movie', 'id': movie_id},
+    )
+    assert deleted.status_code == 401
+
+    contains = api_client.get(
+        '/api/v1/me/upcoming/tracks/contains',
+        params={'type': 'movie', 'id': movie_id},
+    )
+    assert contains.status_code == 401
+
+    calendar = api_client.get(
+        '/api/v1/me/upcoming/calendar',
+        params={'year': today.year, 'month': today.month},
+    )
+    assert calendar.status_code == 401
+
+    rail = api_client.get('/api/v1/me/upcoming/rail')
+    assert rail.status_code == 401
+
+
+@pytest.mark.integration
+def test_tracks_are_private_across_users(
+    api_client: TestClient,
+    seeded_ids: dict[str, uuid.UUID],
+) -> None:
+    token_a, _username_a = _register(api_client)
+    token_b, _username_b = _register(api_client)
+    movie_id = seeded_ids['movie']
+    movie_id_str = str(movie_id)
+    future = date.today() + timedelta(days=14)
+
+    async def _set_release(value: date | None) -> date | None:
+        import asyncpg
+        from app.core.config import get_settings
+
+        dsn = get_settings().database_url.replace(
+            'postgresql+asyncpg://',
+            'postgresql://',
+            1,
+        )
+        conn = await asyncpg.connect(dsn)
+        try:
+            previous = await conn.fetchval(
+                'SELECT release_date FROM movies WHERE content_item_id = $1',
+                movie_id,
+            )
+            await conn.execute(
+                'UPDATE movies SET release_date = $1 WHERE content_item_id = $2',
+                value,
+                movie_id,
+            )
+            return previous
+        finally:
+            await conn.close()
+
+    previous = asyncio.run(_set_release(future))
+    try:
+        tracked = api_client.post(
+            '/api/v1/me/upcoming/tracks',
+            headers=_auth(token_a),
+            json={'type': 'movie', 'id': movie_id_str},
+        )
+        assert tracked.status_code == 204, tracked.text
+
+        contains_b = api_client.get(
+            '/api/v1/me/upcoming/tracks/contains',
+            headers=_auth(token_b),
+            params={'type': 'movie', 'id': movie_id_str},
+        )
+        assert contains_b.status_code == 200
+        assert contains_b.json()['tracked'] is False
+
+        calendar_b = api_client.get(
+            '/api/v1/me/upcoming/calendar',
+            headers=_auth(token_b),
+            params={'year': future.year, 'month': future.month},
+        )
+        assert calendar_b.status_code == 200, calendar_b.text
+        calendar_ids = [
+            item['id'] for day in calendar_b.json()['days'] for item in day['items']
+        ]
+        assert movie_id_str not in calendar_ids
+
+        rail_b = api_client.get(
+            '/api/v1/me/upcoming/rail',
+            headers=_auth(token_b),
+        )
+        assert rail_b.status_code == 200, rail_b.text
+        assert movie_id_str not in [item['id'] for item in rail_b.json()['items']]
+    finally:
+        asyncio.run(_set_release(previous))
 
 
 @pytest.mark.integration

@@ -76,8 +76,11 @@ function UpcomingYearGrid({
       return;
     }
     function syncFade() {
-      const remaining =
-        scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+      const node = scrollerRef.current;
+      if (node == null) {
+        return;
+      }
+      const remaining = node.scrollHeight - node.clientHeight - node.scrollTop;
       setFadeEnd(remaining > 1);
     }
     syncFade();
@@ -103,6 +106,7 @@ function UpcomingYearGrid({
               key={choice}
               type="button"
               className={`btn upcoming-month-choice${selected ? ' is-selected' : ''}`}
+              aria-pressed={selected}
               onClick={() => {
                 onPick(choice);
               }}
@@ -341,6 +345,11 @@ export function UpcomingCalendarPage() {
 
       {status === 'ready' ? (
         <>
+          {calendar?.degraded ? (
+            <p className="mt-4 text-sm text-muted">
+              Some release dates may be incomplete.
+            </p>
+          ) : null}
           <div className="upcoming-weekdays" aria-hidden>
             {WEEKDAYS.map((day) => (
               <span key={day}>{day}</span>
@@ -348,8 +357,11 @@ export function UpcomingCalendarPage() {
           </div>
           <div
             className="upcoming-grid"
-            role="grid"
-            aria-label={`${monthLabel} tracked releases`}
+            aria-label={
+              (calendar?.days.length ?? 0) === 0
+                ? `${monthLabel}, no dated releases`
+                : `${monthLabel} tracked releases`
+            }
           >
             {monthCells.map((cell) => {
               const items = cell.outside
@@ -359,46 +371,43 @@ export function UpcomingCalendarPage() {
               const isPast = !cell.outside && cell.iso < todayIso;
               const hasItems = items.length > 0;
               const dayLabel = formatUpcomingDayLabel(cell.iso);
-              return (
-                <div
-                  key={cell.iso}
-                  role="gridcell"
-                  tabIndex={hasItems ? 0 : undefined}
-                  className={`upcoming-cell${cell.outside ? ' is-outside' : ''}${isPast ? ' is-past' : ''}${isToday ? ' is-today' : ''}${hasItems ? ' has-items' : ''}`}
-                  aria-label={`${dayLabel}${
-                    hasItems
-                      ? `: ${items
-                          .map((item) =>
-                            item.episode
-                              ? `${item.title} ${item.episode}`
-                              : item.title,
-                          )
-                          .join(', ')}`
-                      : ''
-                  }`}
-                  onClick={() => {
-                    if (hasItems) {
+              const cellClass = `upcoming-cell${cell.outside ? ' is-outside' : ''}${isPast ? ' is-past' : ''}${isToday ? ' is-today' : ''}${hasItems ? ' has-items' : ''}`;
+              if (cell.outside) {
+                return (
+                  <div key={cell.iso} className={cellClass} aria-hidden="true">
+                    <span className="upcoming-day">{cell.day}</span>
+                  </div>
+                );
+              }
+              if (hasItems) {
+                return (
+                  <button
+                    key={cell.iso}
+                    type="button"
+                    className={cellClass}
+                    aria-label={`${dayLabel}: ${items
+                      .map((item) =>
+                        item.episode
+                          ? `${item.title} ${item.episode}`
+                          : item.title,
+                      )
+                      .join(', ')}`}
+                    onClick={() => {
                       setDaySheet({ iso: cell.iso, items });
-                    }
-                  }}
-                  onKeyDown={(event) => {
-                    if (!hasItems) {
-                      return;
-                    }
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      setDaySheet({ iso: cell.iso, items });
-                    }
-                  }}
-                >
-                  <span className="upcoming-day">{cell.day}</span>
-                  {hasItems ? (
+                    }}
+                  >
+                    <span className="upcoming-day">{cell.day}</span>
                     <div className="upcoming-posters">
                       {items.map((item) => (
                         <UpcomingPoster key={itemKey(item)} item={item} />
                       ))}
                     </div>
-                  ) : null}
+                  </button>
+                );
+              }
+              return (
+                <div key={cell.iso} className={cellClass} aria-label={dayLabel}>
+                  <span className="upcoming-day">{cell.day}</span>
                 </div>
               );
             })}
@@ -492,6 +501,10 @@ export function UpcomingCalendarPage() {
                       className={`btn upcoming-month-choice${
                         selected ? ' is-selected' : ''
                       }${!hasItems && !selected ? ' is-empty' : ''}`}
+                      aria-pressed={selected}
+                      aria-label={
+                        hasItems ? undefined : `${name}, no dated releases`
+                      }
                       onClick={() => {
                         setYear(pickerYear);
                         setMonth(choice);

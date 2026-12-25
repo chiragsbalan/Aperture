@@ -45,6 +45,7 @@ export interface HomeSideShelves {
   diaryFailed: boolean;
   friendsWatchingFailed: boolean;
   upcomingFailed: boolean;
+  upcomingDegraded: boolean;
 }
 
 const FAILED_SHELVES: HomeSideShelves = {
@@ -56,6 +57,7 @@ const FAILED_SHELVES: HomeSideShelves = {
   diaryFailed: true,
   friendsWatchingFailed: true,
   upcomingFailed: true,
+  upcomingDegraded: false,
 };
 
 async function libraryUpstreamHeaders(access: string): Promise<Headers> {
@@ -138,5 +140,6 @@ export async function fetchHomeSideShelves(): Promise<HomeSideShelves> {
     diaryFailed: diary == null,
     friendsWatchingFailed: friendsWatching == null,
     upcomingFailed: upcoming == null,
+    upcomingDegraded: upcoming?.degraded === true,
   };
 }

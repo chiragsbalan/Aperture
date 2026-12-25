@@ -9,10 +9,10 @@ from uuid import uuid4
 from app.upcoming.calendar import (
     assemble_movie,
     assemble_tv,
-    dated_rail_items,
-    episode_code,
     dated_months,
+    dated_rail_items,
     dated_year_span,
+    episode_code,
     items_for_month,
     merge_titles,
     nearest_dated_month,

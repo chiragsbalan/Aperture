@@ -41,6 +41,7 @@ from app.upcoming.schemas import (
     UpcomingItem,
     UpcomingRailResponse,
 )
+from app.users import repository as users_repository
 from app.users import service as users_service
 
 logger = logging.getLogger(__name__)
@@ -151,6 +152,15 @@ async def track_target(
         )
     if existing is not None:
         return
+    # Serialize count + insert under the owner row so concurrent tracks
+    # cannot both pass the soft cap.
+    locked = await users_repository.get_user_by_id(
+        session,
+        owner_id,
+        for_update=True,
+    )
+    if locked is None:
+        raise ProfileRequiredError('profile not found')
     if (
         await upcoming_repository.count_tracks(session, owner_user_id=owner_id)
         >= MAX_TRACKS
@@ -445,9 +455,7 @@ async def _assemble_for_owner(
                             snap.poster_url if snap is not None else poster_url
                         ),
                         release_date=(
-                            snap.movie_release_date
-                            if snap is not None
-                            else credit_date
+                            snap.movie_release_date if snap is not None else credit_date
                         ),
                         today=today,
                     ),
@@ -469,14 +477,10 @@ async def _assemble_for_owner(
                         ),
                         status=snap.tv_status if snap is not None else None,
                         season_number=(
-                            snap.tv_next_season_number
-                            if snap is not None
-                            else None
+                            snap.tv_next_season_number if snap is not None else None
                         ),
                         episode_number=(
-                            snap.tv_next_episode_number
-                            if snap is not None
-                            else None
+                            snap.tv_next_episode_number if snap is not None else None
                         ),
                         credit_date=credit_date,
                         today=today,

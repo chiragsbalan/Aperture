@@ -59,6 +59,7 @@ describe('fetchHomeSideShelves', () => {
       diaryFailed: true,
       friendsWatchingFailed: true,
       upcomingFailed: true,
+      upcomingDegraded: false,
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -97,7 +98,7 @@ describe('fetchHomeSideShelves', () => {
         return jsonResponse({ items: diaryItems });
       }
       if (url.includes('/api/v1/me/upcoming/rail')) {
-        return jsonResponse({ items: [] });
+        return jsonResponse({ items: [], degraded: false });
       }
       if (url.includes('/api/v1/users/me/following/activity')) {
         expect(url).toContain(`limit=${HOME_FRIENDS_WATCHING_FETCH_LIMIT}`);
@@ -135,6 +136,8 @@ describe('fetchHomeSideShelves', () => {
     expect(shelves.watchlistFailed).toBe(false);
     expect(shelves.diaryFailed).toBe(false);
     expect(shelves.friendsWatchingFailed).toBe(false);
+    expect(shelves.upcomingFailed).toBe(false);
+    expect(shelves.upcomingDegraded).toBe(false);
     expect(shelves.watchlist).toHaveLength(HOME_WATCHLIST_LIMIT);
     expect(shelves.diary).toHaveLength(HOME_DIARY_LIMIT);
     expect(shelves.friendsWatching).toHaveLength(HOME_FRIENDS_WATCHING_LIMIT);
@@ -142,6 +145,45 @@ describe('fetchHomeSideShelves', () => {
     expect(shelves.diary[0]?.id).toBe('d-0');
     expect(shelves.friendsWatching[0]?.id).toBe('w-0');
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('maps upcomingDegraded from a successful rail payload', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/v1/me/watchlist')) {
+        return jsonResponse({ items: [] });
+      }
+      if (url.includes('/api/v1/me/watch-entries')) {
+        return jsonResponse({ items: [] });
+      }
+      if (url.includes('/api/v1/users/me/following/activity')) {
+        return jsonResponse({ items: [] });
+      }
+      if (url.includes('/api/v1/me/upcoming/rail')) {
+        return jsonResponse({
+          items: [
+            {
+              type: 'movie',
+              id: 'u-1',
+              tmdb_id: null,
+              title: 'Soon',
+              poster_url: null,
+              date: '2027-01-15',
+              episode: null,
+              via_person_id: null,
+            },
+          ],
+          degraded: true,
+        });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const shelves = await fetchHomeSideShelves();
+    expect(shelves.upcomingFailed).toBe(false);
+    expect(shelves.upcomingDegraded).toBe(true);
+    expect(shelves.upcoming).toHaveLength(1);
   });
 
   it('marks only the failed shelf when one library request errors', async () => {
@@ -154,7 +196,7 @@ describe('fetchHomeSideShelves', () => {
         return jsonResponse({ items: [] });
       }
       if (url.includes('/api/v1/me/upcoming/rail')) {
-        return jsonResponse({ items: [] });
+        return jsonResponse({ items: [], degraded: false });
       }
       return jsonResponse({ detail: 'nope' }, 503);
     });
@@ -169,6 +211,7 @@ describe('fetchHomeSideShelves', () => {
       diaryFailed: true,
       friendsWatchingFailed: false,
       upcomingFailed: false,
+      upcomingDegraded: false,
     });
   });
 
@@ -189,6 +232,7 @@ describe('fetchHomeSideShelves', () => {
       diaryFailed: true,
       friendsWatchingFailed: true,
       upcomingFailed: true,
+      upcomingDegraded: false,
     });
   });
 });
