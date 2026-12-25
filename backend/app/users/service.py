@@ -11,8 +11,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.users import activity as activity_events
 from app.users import repository as users_repository
-from app.users.models import User
+from app.users.models import ActivityEvent, User
 from app.users.preferences import (
     PreferencesDict,
     merge_preference_patch,
@@ -505,7 +506,7 @@ async def follow_user(
     if existing is not None:
         return
     try:
-        await users_repository.insert_follow(
+        edge = await users_repository.insert_follow(
             session,
             follower_user_id=follower.id,
             following_user_id=target.id,
@@ -514,6 +515,15 @@ async def follow_user(
         await session.rollback()
         # Concurrent duplicate insert is treated as success (idempotent POST).
         return
+    await activity_events.upsert_event(
+        session,
+        actor_user_id=follower.id,
+        verb=activity_events.VERB_FOLLOWED,
+        object_type=activity_events.OBJECT_FOLLOW,
+        object_id=edge.id,
+        occurred_at=activity_events.utcnow(),
+        payload={'following_user_id': str(target.id)},
+    )
     await session.commit()
 
 
@@ -531,6 +541,17 @@ async def unfollow_user(
     if follower is None:
         raise ProfileNotFoundError('profile not found')
     target = await _live_user_by_username(session, target_username)
+    edge = await users_repository.get_follow(
+        session,
+        follower_user_id=follower.id,
+        following_user_id=target.id,
+    )
+    if edge is not None:
+        await activity_events.delete_event(
+            session,
+            object_type=activity_events.OBJECT_FOLLOW,
+            object_id=edge.id,
+        )
     await users_repository.delete_follow(
         session,
         follower_user_id=follower.id,
@@ -619,3 +640,50 @@ async def purge_follows_for_user(
 ) -> None:
     """Delete follow edges for a closing account. Caller commits."""
     await users_repository.purge_follows_for_user(session, user_id)
+
+
+async def list_profile_activity_events(
+    session: AsyncSession,
+    *,
+    username: str,
+    limit: int,
+    after_occurred_at: datetime | None,
+    after_id: uuid.UUID | None,
+    verbs: tuple[str, ...] | None = None,
+) -> list[ActivityEvent]:
+    """Return a newest-first raw window of one profile's public events."""
+    target = await _live_user_by_username(session, username)
+    return await activity_events.list_actor_events(
+        session,
+        actor_user_id=target.id,
+        limit=limit,
+        after_occurred_at=after_occurred_at,
+        after_id=after_id,
+        verbs=verbs,
+    )
+
+
+async def list_following_activity_events(
+    session: AsyncSession,
+    *,
+    viewer_identity_id: uuid.UUID,
+    limit: int,
+    after_occurred_at: datetime | None,
+    after_id: uuid.UUID | None,
+    verbs: tuple[str, ...] | None = None,
+) -> list[ActivityEvent]:
+    """Return followee raw events for the signed-in viewer, excluding self."""
+    viewer = await users_repository.get_user_by_identity_id(
+        session,
+        viewer_identity_id,
+    )
+    if viewer is None:
+        raise ProfileNotFoundError('profile not found')
+    return await activity_events.list_following_events(
+        session,
+        viewer_user_id=viewer.id,
+        limit=limit,
+        after_occurred_at=after_occurred_at,
+        after_id=after_id,
+        verbs=verbs,
+    )

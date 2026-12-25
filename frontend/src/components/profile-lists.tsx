@@ -49,23 +49,23 @@ export function ProfileLists({ username }: { username: string }) {
     return (
       <div role="status" aria-busy="true">
         <span className="sr-only">Loading lists…</span>
-        <ListRowsSkeleton />
+        <ListRowsSkeleton className="mt-0 pt-4" />
       </div>
     );
   }
 
   if (state.status === 'error') {
     return (
-      <p className="mt-6 text-[var(--color-danger)]" role="alert">
+      <p className="pt-4 text-[var(--color-danger)]" role="alert">
         {state.message}
       </p>
     );
   }
 
   return (
-    <section className="mt-6 text-left">
+    <section className="text-left">
       {state.lists.length === 0 ? (
-        <p className="text-muted">No lists yet.</p>
+        <p className="pt-4 text-muted">No lists yet.</p>
       ) : (
         <ul className="divide-y divide-[var(--color-border)] border-b border-[var(--color-border)]">
           {state.lists.map((list) => {

@@ -41,6 +41,7 @@ from app.library.schemas import (
     WatchEntryResponse,
 )
 from app.metadata import service as metadata_service
+from app.users import activity as activity_events
 from app.users import repository as users_repository
 from app.users import service as users_service
 from app.users.models import User
@@ -215,6 +216,17 @@ async def create_entry(
         note=_normalize_note(note),
         rating=normalized_rating,
         contains_spoilers=contains_spoilers,
+    )
+    await activity_events.emit_watch_entry(
+        session,
+        actor_user_id=owner_user_id,
+        entry_id=entry.id,
+        content_type=entry.content_type,
+        content_id=entry.content_id,
+        watched_at=entry.watched_at.isoformat(),
+        note=entry.note,
+        rating=entry.rating,
+        contains_spoilers=entry.contains_spoilers,
     )
     if normalized_rating is not None:
         await rating_stats_service.recompute_for_title(
@@ -425,6 +437,14 @@ async def patch_entry(
     )
     if entry is None:
         raise WatchEntryNotFoundError('entry not found')
+    previous_verb = activity_events.watch_verb(
+        note=entry.note,
+        rating=entry.rating,
+    )
+    was_review = activity_events.is_qualifying_review(
+        note=entry.note,
+        rating=entry.rating,
+    )
     if watched_at is not None:
         entry.watched_at = watched_at
     if note_set:
@@ -440,6 +460,27 @@ async def patch_entry(
             session,
             content_type=entry.content_type,
             content_id=entry.content_id,
+        )
+    await activity_events.emit_watch_entry(
+        session,
+        actor_user_id=owner_user_id,
+        entry_id=entry.id,
+        content_type=entry.content_type,
+        content_id=entry.content_id,
+        watched_at=entry.watched_at.isoformat(),
+        note=entry.note,
+        rating=entry.rating,
+        contains_spoilers=entry.contains_spoilers,
+        previous_verb=previous_verb,
+    )
+    still_review = activity_events.is_qualifying_review(
+        note=entry.note,
+        rating=entry.rating,
+    )
+    if was_review and not still_review:
+        await activity_events.delete_social_events_for_entry(
+            session,
+            watch_entry_id=entry.id,
         )
     await session.commit()
     if refresh_stats:
@@ -476,6 +517,15 @@ async def delete_entry(
     content_type = entry.content_type
     content_id = entry.content_id
     had_rating = entry.rating is not None
+    await activity_events.delete_social_events_for_entry(
+        session,
+        watch_entry_id=entry.id,
+    )
+    await activity_events.delete_event(
+        session,
+        object_type=activity_events.OBJECT_WATCH_ENTRY,
+        object_id=entry.id,
+    )
     deleted = await library_repository.delete_entry_for_owner(
         session,
         owner_user_id=owner_user_id,
@@ -843,26 +893,29 @@ async def put_review_vote(
     )
     like_delta = 0
     dislike_delta = 0
+    cleared_vote_id: uuid.UUID | None = None
+    vote_changed = False
     if vote is None:
         if existing is not None:
             if existing.vote == 1:
                 like_delta = -1
             else:
                 dislike_delta = -1
+            cleared_vote_id = existing.id
             await library_repository.delete_vote(session, vote=existing)
             existing = None
     elif existing is None:
-        await library_repository.insert_vote(
+        existing = await library_repository.insert_vote(
             session,
             watch_entry_id=entry.id,
             voter_user_id=voter_user_id,
             vote=vote,
         )
+        vote_changed = True
         if vote == 1:
             like_delta = 1
         else:
             dislike_delta = 1
-        existing = None
     elif existing.vote != vote:
         if existing.vote == 1:
             like_delta = -1
@@ -871,6 +924,34 @@ async def put_review_vote(
             like_delta = 1
             dislike_delta = -1
         existing.vote = vote
+        vote_changed = True
+    if cleared_vote_id is not None:
+        await activity_events.delete_event(
+            session,
+            object_type=activity_events.OBJECT_REVIEW_VOTE,
+            object_id=cleared_vote_id,
+        )
+    elif existing is not None:
+        await activity_events.upsert_event(
+            session,
+            actor_user_id=voter_user_id,
+            verb=(
+                activity_events.VERB_LIKED
+                if existing.vote == 1
+                else activity_events.VERB_DISLIKED
+            ),
+            object_type=activity_events.OBJECT_REVIEW_VOTE,
+            object_id=existing.id,
+            occurred_at=activity_events.utcnow(),
+            bump_occurred_at=vote_changed,
+            payload={
+                'watch_entry_id': str(entry.id),
+                'review_owner_user_id': str(entry.owner_user_id),
+                'content_type': entry.content_type,
+                'content_id': str(entry.content_id),
+                'vote': existing.vote,
+            },
+        )
     await library_repository.apply_vote_count_delta(
         session,
         entry_id=entry.id,
@@ -1195,6 +1276,21 @@ async def create_review_comment(
             comment_id=thread_parent_id,
             delta=1,
         )
+    await activity_events.upsert_event(
+        session,
+        actor_user_id=author_user_id,
+        verb=activity_events.VERB_COMMENTED,
+        object_type=activity_events.OBJECT_REVIEW_COMMENT,
+        object_id=comment.id,
+        occurred_at=activity_events.utcnow(),
+        payload={
+            'watch_entry_id': str(entry.id),
+            'review_owner_user_id': str(entry.owner_user_id),
+            'content_type': entry.content_type,
+            'content_id': str(entry.content_id),
+            'contains_spoilers': entry.contains_spoilers,
+        },
+    )
     if commit:
         await session.commit()
         await session.refresh(comment)
@@ -1249,6 +1345,17 @@ async def delete_review_comment(
             comment_id=comment.parent_id,
             delta=-1,
         )
+    reply_ids: list[uuid.UUID] = []
+    if comment.parent_id is None:
+        reply_ids = await library_repository.list_reply_ids(
+            session,
+            parent_id=comment.id,
+        )
+    await activity_events.delete_events(
+        session,
+        object_type=activity_events.OBJECT_REVIEW_COMMENT,
+        object_ids=[comment.id, *reply_ids],
+    )
     await library_repository.delete_review_comment(session, comment=comment)
     if commit:
         await session.commit()

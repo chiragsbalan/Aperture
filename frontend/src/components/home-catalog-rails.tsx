@@ -1,5 +1,6 @@
 import { HomeCatalogRail } from '@/components/home-catalog-rail';
 import { HomeFeaturedTitle } from '@/components/home-featured-title';
+import { HomeFriendsWatchingRail } from '@/components/home-friends-watching-rail';
 import {
   HomeComingSoonShelf,
   HomeDiaryShelf,
@@ -51,11 +52,16 @@ export function HomeCatalogRails({
           headingLevel={firstHeadingLevel}
         />
       ) : null}
+      {shelves != null ? (
+        <HomeFriendsWatchingRail
+          items={shelves.friendsWatching}
+          failed={shelves.friendsWatchingFailed}
+        />
+      ) : null}
       <HomeCatalogRail
         headingId="now-in-theatres-heading"
         headingLevel={theatresHeadingLevel}
         title={theatresHeading}
-        description="Now playing in theatres."
         emptyMessage="Now in theatres is unavailable right now. Try again shortly."
         items={inTheatres}
         kind="movie"
@@ -64,7 +70,6 @@ export function HomeCatalogRails({
       <HomeCatalogRail
         headingId="top-movies-heading"
         title={moviesHeading}
-        description={"A rotating sample from TMDb's all-time top rated."}
         emptyMessage="Top movies are unavailable right now. Try again shortly."
         items={movies}
         kind="movie"
@@ -73,7 +78,6 @@ export function HomeCatalogRails({
       <HomeCatalogRail
         headingId="top-tv-shows-heading"
         title={showsHeading}
-        description={"A rotating sample from TMDb's all-time top rated TV."}
         emptyMessage="Top TV shows are unavailable right now. Try again shortly."
         items={shows}
         kind="tv"
@@ -104,7 +108,7 @@ export function HomeCatalogRails({
       {body}
       <div className="home-side-rail home-side-rail-right">
         <HomeDiaryShelf entries={shelves.diary} failed={shelves.diaryFailed} />
-        <HomeComingSoonShelf label="Following" />
+        <HomeComingSoonShelf label="Upcoming releases" />
       </div>
     </div>
   );

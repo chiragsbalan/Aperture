@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { DiaryEntryCard } from '@/components/diary-entry-card';
 import { DiaryEntrySheet } from '@/components/diary-entry-sheet';
+import { LoadMoreSentinel } from '@/components/load-more-sentinel';
 import { useProfileIsOwner } from '@/components/public-profile';
 import { DiaryCardsSkeleton } from '@/components/skeleton';
 import {
@@ -214,22 +215,22 @@ export function ProfileDiary({ username }: ProfileDiaryProps) {
     state.status === 'ready' ? groupDiaryEntriesByMonth(state.items) : [];
 
   return (
-    <section className="mt-10 text-left">
+    <section className="text-left">
       {state.status === 'loading' ? (
         <div role="status" aria-busy="true">
           <span className="sr-only">Loading…</span>
-          <DiaryCardsSkeleton className="mt-0" />
+          <DiaryCardsSkeleton className="mt-0 pt-4" />
         </div>
       ) : null}
 
       {state.status === 'error' ? (
-        <p className="text-[var(--color-danger)]" role="alert">
+        <p className="pt-4 text-[var(--color-danger)]" role="alert">
           {state.message}
         </p>
       ) : null}
 
       {state.status === 'ready' && state.items.length === 0 ? (
-        <p className="text-muted">No watches logged yet.</p>
+        <p className="pt-4 text-muted">No watches logged yet.</p>
       ) : null}
 
       {state.status === 'ready' && state.items.length > 0 ? (
@@ -239,7 +240,7 @@ export function ProfileDiary({ username }: ProfileDiaryProps) {
               <section
                 key={group.key}
                 aria-labelledby={`diary-${group.key}`}
-                className="diary-month-section border-b border-[var(--color-border)] pb-10"
+                className="diary-month-section border-b border-[var(--color-border)] pt-4 pb-10"
               >
                 <h2
                   id={`diary-${group.key}`}
@@ -261,18 +262,15 @@ export function ProfileDiary({ username }: ProfileDiaryProps) {
             ))}
           </div>
           {state.items.length < state.total ? (
-            <div className="mt-8">
-              <button
-                type="button"
-                className="btn btn-lg"
-                disabled={loadingMore}
-                aria-busy={loadingMore}
-                onClick={() => {
+            <>
+              <LoadMoreSentinel
+                hasMore
+                loadingMore={loadingMore}
+                paused={loadMoreError != null}
+                onLoadMore={() => {
                   void handleLoadMore();
                 }}
-              >
-                {loadingMore ? 'Loading…' : 'Load more'}
-              </button>
+              />
               {loadMoreError != null ? (
                 <p
                   className="mt-3 text-sm text-[var(--color-danger)]"
@@ -281,7 +279,7 @@ export function ProfileDiary({ username }: ProfileDiaryProps) {
                   {loadMoreError}
                 </p>
               ) : null}
-            </div>
+            </>
           ) : null}
         </>
       ) : null}

@@ -14,6 +14,7 @@ import {
 import { useAuth } from '@/components/auth-provider';
 import { FormSelect } from '@/components/form-select';
 import { ListTitleWithVisibility } from '@/components/list-title-with-visibility';
+import { LoadMoreSentinel } from '@/components/load-more-sentinel';
 import { MoreLikeThis } from '@/components/more-like-this';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import { ReviewCard } from '@/components/review-card';
@@ -68,35 +69,6 @@ function syncActivityTabInUrl(next: ActivityTab) {
   }
   const nextPath = `${url.pathname}${url.search}${url.hash}`;
   window.history.replaceState(window.history.state, '', nextPath);
-}
-
-function LoadMoreButton({
-  hasMore,
-  loadingMore,
-  onLoadMore,
-  label,
-}: {
-  hasMore: boolean;
-  loadingMore: boolean;
-  onLoadMore: () => void;
-  label: string;
-}) {
-  if (!hasMore) {
-    return null;
-  }
-  return (
-    <div className="mt-8">
-      <button
-        type="button"
-        className="btn btn-lg"
-        disabled={loadingMore}
-        aria-busy={loadingMore}
-        onClick={onLoadMore}
-      >
-        {loadingMore ? 'Loading…' : label}
-      </button>
-    </div>
-  );
 }
 
 function ActivityReviewsPanel({
@@ -201,6 +173,7 @@ function ActivityReviewsPanel({
       return;
     }
     setLoadingMore(true);
+    setError(null);
     const nextPage = page + 1;
     const result = await fetchTitleReviews(kind, contentId, {
       page: nextPage,
@@ -329,13 +302,13 @@ function ActivityReviewsPanel({
         </p>
       ) : null}
 
-      <LoadMoreButton
+      <LoadMoreSentinel
         hasMore={status === 'ready' && items.length < total}
         loadingMore={loadingMore}
+        paused={error != null}
         onLoadMore={() => {
           void handleLoadMore();
         }}
-        label="Load more"
       />
     </div>
   );
@@ -397,6 +370,7 @@ function ActivityRatingsPanel({
       return;
     }
     setLoadingMore(true);
+    setError(null);
     const nextPage = page + 1;
     const result = await fetchTitleRatings(kind, contentId, {
       page: nextPage,
@@ -488,13 +462,13 @@ function ActivityRatingsPanel({
         </ul>
       ) : null}
 
-      <LoadMoreButton
+      <LoadMoreSentinel
         hasMore={status === 'ready' && items.length < total}
         loadingMore={loadingMore}
+        paused={error != null}
         onLoadMore={() => {
           void handleLoadMore();
         }}
-        label="Load more"
       />
     </div>
   );
@@ -554,6 +528,7 @@ function ActivityListsPanel({
       return;
     }
     setLoadingMore(true);
+    setError(null);
     const nextPage = page + 1;
     const result = await fetchTitleLists(kind, contentId, {
       page: nextPage,
@@ -624,13 +599,13 @@ function ActivityListsPanel({
         </ul>
       ) : null}
 
-      <LoadMoreButton
+      <LoadMoreSentinel
         hasMore={status === 'ready' && items.length < total}
         loadingMore={loadingMore}
+        paused={error != null}
         onLoadMore={() => {
           void handleLoadMore();
         }}
-        label="Load more"
       />
     </div>
   );

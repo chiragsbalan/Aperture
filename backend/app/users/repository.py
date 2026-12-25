@@ -71,6 +71,17 @@ async def get_user_by_id(
     return result.scalar_one_or_none()
 
 
+async def get_users_by_ids(
+    session: AsyncSession,
+    user_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, User]:
+    """Return users keyed by id (includes soft-deleted rows)."""
+    if not user_ids:
+        return {}
+    result = await session.execute(select(User).where(User.id.in_(user_ids)))
+    return {row.id: row for row in result.scalars().all()}
+
+
 async def get_username_holder_id(
     session: AsyncSession,
     username: str,

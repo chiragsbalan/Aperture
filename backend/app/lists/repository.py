@@ -254,6 +254,31 @@ async def list_items_page(
     return list(result.scalars().all())
 
 
+async def list_all_items(
+    session: AsyncSession,
+    *,
+    list_id: uuid.UUID,
+) -> list[ListItem]:
+    """Return all items newest-added first."""
+    result = await session.execute(
+        select(ListItem)
+        .where(ListItem.list_id == list_id)
+        .order_by(ListItem.created_at.desc(), ListItem.id.desc())
+    )
+    return list(result.scalars().all())
+
+
+async def get_lists_by_ids(
+    session: AsyncSession,
+    list_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, List]:
+    """Return lists keyed by id."""
+    if not list_ids:
+        return {}
+    result = await session.execute(select(List).where(List.id.in_(list_ids)))
+    return {row.id: row for row in result.scalars().all()}
+
+
 async def list_all_item_ids(
     session: AsyncSession,
     *,

@@ -837,6 +837,76 @@
   }
 
   /*
+   * Home rails (Now in theatres / Top movies / Top TV) show one poster-grid
+   * row: 4 titles below lg, 6 titles on lg+. See all opens the full shelf.
+   */
+  .home-rail-grid > li:nth-child(n + 5) {
+    display: none;
+  }
+
+  @media (min-width: 1024px) {
+    .home-rail-grid > li:nth-child(n + 5) {
+      display: block;
+    }
+
+    .home-rail-grid > li:nth-child(n + 7) {
+      display: none;
+    }
+  }
+
+  /*
+   * Friends-are-watching cards: circular friend photo on the poster,
+   * friend name, then that friend's stars under the name.
+   */
+  .friends-watch-link {
+    position: relative;
+  }
+
+  .friends-watch-avatar {
+    display: block;
+    position: relative;
+    height: 0;
+  }
+
+  .friends-watch-avatar-img,
+  .friends-watch-avatar-fallback {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    z-index: 1;
+    width: 2.8096875rem;
+    height: 2.8096875rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-border);
+    object-fit: cover;
+    background: var(--color-bg-elevated);
+    transform: translateY(50%);
+  }
+
+  .friends-watch-avatar-fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-display);
+    font-size: 0.94921875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--color-fg);
+  }
+
+  .friends-watch-meta {
+    padding-top: calc(2.8096875rem / 2 + 0.35rem);
+  }
+
+  .friends-watch-meta .text-sm {
+    font-size: 0.875rem;
+  }
+
+  .friends-watch-meta .flex {
+    margin-top: 0.15rem;
+  }
+
+  /*
    * Diary entries — horizontal poster + meta cards (not poster-grid).
    * One column on narrow viewports; two on sm+.
    */
@@ -1115,20 +1185,33 @@
       linear-gradient(180deg, transparent 60%, var(--bg-vignette));
   }
 
-  .shell-atmosphere-mosaic {
-    background: var(--color-bg);
+  @media (min-width: 1024px) and (orientation: landscape) {
+    .light-leak::before {
+      background:
+        radial-gradient(
+          ellipse calc(1056px * var(--ui-scale)) calc(432px * var(--ui-scale))
+            at var(--leak-1-x, 0%) var(--leak-1-y, 0%),
+          color-mix(in srgb, var(--color-accent) 34%, transparent),
+          transparent 62%
+        ),
+        radial-gradient(
+          ellipse calc(960px * var(--ui-scale)) calc(410px * var(--ui-scale)) at
+            var(--leak-2-x, 100%) var(--leak-2-y, 8%),
+          color-mix(in srgb, var(--color-rating-orange) 30%, transparent),
+          transparent 60%
+        ),
+        radial-gradient(
+          ellipse calc(768px * var(--ui-scale)) calc(324px * var(--ui-scale)) at
+            var(--leak-3-x, 88%) var(--leak-3-y, 100%),
+          color-mix(in srgb, var(--color-accent) 28%, transparent),
+          transparent 58%
+        ),
+        linear-gradient(180deg, transparent 60%, var(--bg-vignette));
+    }
   }
 
-  /* Camera-iris mark used on the guest landing. */
-  .aperture-iris {
-    display: block;
-    width: 3.25rem;
-    height: 3.25rem;
-    border: 1.5px solid var(--color-fg);
-    border-radius: 50%;
-    box-shadow:
-      inset 0 0 0 0.55rem var(--color-bg),
-      inset 0 0 0 0.7rem var(--color-fg);
+  .shell-atmosphere-mosaic {
+    background: var(--color-bg);
   }
 
   .home-featured {
@@ -1319,7 +1402,7 @@
     color: var(--color-fg-muted);
   }
 
-  @media (min-width: 100rem) {
+  @media (min-width: 1024px) and (orientation: landscape) {
     .home-side-stage {
       display: grid;
       grid-template-columns:
@@ -1490,7 +1573,7 @@
 
   /*
    * Theme-aware wash over the guest poster mosaic so the tile grid stays
-   * readable in Paper and Night.
+   * readable on the Night field.
    */
   .poster-mosaic-veil {
     background: linear-gradient(
@@ -1592,7 +1675,7 @@
 
   /*
    * Client-sampled backdrop luminance flips detail-page text tokens.
-   * These win over the global app theme (light/dark) so secondary copy
+   * These win over the Night app theme so secondary copy
    * stays readable on warm/dark or bright poster atmospheres.
    */
   [data-title-contrast='on-dark'] {
@@ -2375,6 +2458,35 @@
   }
 }
 
+/* Next-page placeholder (``LoadingEllipsis``). Dots fade in sequence. */
+.loading-ellipsis {
+  margin: 0;
+}
+
+.loading-ellipsis-dots span {
+  animation: loading-ellipsis-dot 1.2s ease-in-out infinite;
+}
+
+.loading-ellipsis-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.loading-ellipsis-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes loading-ellipsis-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.2;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}
+
 /* Click-immediate route pending bar (``navigation-pending.tsx``). */
 .nav-pending {
   pointer-events: none;
@@ -2426,13 +2538,18 @@
   .diary-entry-item.is-leaving,
   .status-pulse::before,
   .skeleton-pulse,
-  .nav-pending-bar {
+  .nav-pending-bar,
+  .loading-ellipsis-dots span {
     animation: none !important;
   }
 
   .skeleton-pulse {
     background-image: none;
     opacity: 0.85;
+  }
+
+  .loading-ellipsis-dots span {
+    opacity: 1;
   }
 
   .nav-pending-bar {

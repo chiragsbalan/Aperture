@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { DiaryEntryCard } from '@/components/diary-entry-card';
 import { DiaryEntrySheet } from '@/components/diary-entry-sheet';
 import { LibraryNav } from '@/components/library-nav';
+import { LoadMoreSentinel } from '@/components/load-more-sentinel';
 import { DiaryCardsSkeleton } from '@/components/skeleton';
 import {
   compareWatchEntriesNewestFirst,
@@ -211,19 +212,14 @@ export function DiaryPage() {
               </section>
             ))}
           </div>
-          {state.items.length < state.total ? (
-            <button
-              type="button"
-              className="btn btn-lg mt-8"
-              disabled={loadingMore}
-              aria-busy={loadingMore}
-              onClick={() => {
-                void handleLoadMore();
-              }}
-            >
-              {loadingMore ? 'Loading…' : 'Load more'}
-            </button>
-          ) : null}
+          <LoadMoreSentinel
+            hasMore={state.items.length < state.total}
+            loadingMore={loadingMore}
+            paused={actionError != null}
+            onLoadMore={() => {
+              void handleLoadMore();
+            }}
+          />
         </>
       ) : null}
 

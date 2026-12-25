@@ -5,6 +5,7 @@
 - **Related:** [ADR-0003](ADR-0003-hosting-and-bff.md) (BFF deny-list, landing/rail RL); [ADR-0004](ADR-0004-content-identity.md) (home discovery rails); [ADR-0005](ADR-0005-auth.md) (in-place auth BFF routes); [ADR-0012](ADR-0012-brand-shell-atmosphere.md) (shell atmosphere — guest excluded); `pc.2` public library / discovery
 - **Implements in:** Guest browse landing (`feature/guest-browse-home` / PR #34)
 - **Amended:** 2026-08-06 — guest mosaic only (no shell atmosphere); hero uses stable `svh` so mosaic does not resize with mobile browser chrome
+- **Amended:** 2026-12-25 (P4.5) — signed-in home Friends are watching rail reads `/api/v1/me/following/activity` ([ADR-0022](ADR-0022-activity-feed.md))
 
 ## Context
 
@@ -17,7 +18,7 @@ After pc.2 shipped cold TMDb discovery rails for signed-in home, the logged-out 
 | Who | `/` |
 |---|---|
 | **Guest** | Full landing: poster mosaic hero, stepped brand/tagline, **Get started** → in-place login/signup panels (no URL change), capability grid, then the same three discovery rails as signed-in home |
-| **Signed-in** | Rails-only home (no marketing hero) |
+| **Signed-in** | Rails-only home (no marketing hero). Side shelves include Diary, Watchlist, Recommended (work in progress), and Upcoming releases (work in progress). Friends are watching sits above Now in theatres when friend logs exist. |
 | **`/home`** | Permanent redirect to `/` (legacy alias) |
 
 ### Chrome

@@ -84,7 +84,9 @@ function useShelfVisibleCount(itemSelector: string, itemCount: number) {
       setVisibleCount(nextCount);
     }
 
-    const wide = window.matchMedia('(min-width: 100rem)');
+    const wide = window.matchMedia(
+      '(min-width: 1024px) and (orientation: landscape)',
+    );
     measure();
     const frame = window.requestAnimationFrame(measure);
     window.addEventListener('resize', measure);
@@ -112,9 +114,9 @@ function ShelfSeeMore({ href, label }: { href: string; label: string }) {
 }
 
 /**
- * Quiet two-across poster shelf for signed-in home. Hidden until the
- * viewport is at least 100rem. Shows complete rows through the poster
- * where the old half-screen fade began, then a See more link.
+ * Quiet two-across poster shelf for signed-in home. Hidden below iPad mini
+ * landscape. Shows complete rows through the poster where the old
+ * half-screen fade began, then a See more link.
  */
 export function HomeSideShelf({
   label,
@@ -175,8 +177,8 @@ export function HomeSideShelf({
 /**
  * Signed-in home diary gutter: compact poster, title, day, and stars.
  * Review text stays on the diary page. Hidden with the other side shelf
- * until the viewport is at least 100rem. Shows complete rows through the
- * entry where the old half-screen fade began, then a See more link.
+ * below iPad mini landscape. Shows complete rows through the entry where
+ * the old half-screen fade began, then a See more link.
  */
 export function HomeDiaryShelf({
   entries,
@@ -262,13 +264,13 @@ export function HomeDiaryShelf({
 
 /**
  * Bottom home gutter reserved for a feature that has not shipped.
- * Hidden with the other side shelves until the viewport is at least 100rem.
+ * Hidden with the other side shelves below iPad mini landscape.
  */
 export function HomeComingSoonShelf({ label }: { label: string }) {
   return (
     <aside className="home-side-shelf" aria-label={label}>
       <p className="home-side-shelf-label">{label}</p>
-      <p className="home-side-shelf-empty">Coming soon.</p>
+      <p className="home-side-shelf-empty">Work in progress.</p>
     </aside>
   );
 }

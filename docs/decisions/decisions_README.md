@@ -50,6 +50,8 @@ ADR-0017-person-profile-enrichment.md
 ADR-0018-username-availability-check.md
 ADR-0019-watch-log-as-review.md
 ADR-0020-review-comments.md
+ADR-0021-follows.md
+ADR-0022-activity-feed.md
 ```
 
 Zero-padded four-digit ids match PLAN.md. Accepted ADRs:
@@ -76,6 +78,7 @@ Zero-padded four-digit ids match PLAN.md. Accepted ADRs:
 | [ADR-0019](ADR-0019-watch-log-as-review.md) | Watch-log-as-review + title Activity (Similar/Reviews/Ratings/Lists tabs, APIs, profile Reviews; ADR-0015 title score unchanged) |
 | [ADR-0020](ADR-0020-review-comments.md) | Review comments: two-level threads, mentions, keyset windows of 10 (P4.3) |
 | [ADR-0021](ADR-0021-follows.md) | Follows graph: public network, live counters, Follow button (P4.4) |
+| [ADR-0022](ADR-0022-activity-feed.md) | Activity feed: profile timeline + following feed (P4.5) |
 
 Reserved / not yet written: **ADR-0007** — OpenSearch hosting (due at P5 exit per PLAN).
 ## Template

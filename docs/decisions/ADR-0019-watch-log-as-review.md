@@ -6,6 +6,7 @@
 - **Implements in:** P4.2 — merged on `main` (PR #60)
 - **Amended:** 2026-09-15 — title Activity surface, related tabs, ratings/lists APIs, profile Reviews tab, spoiler tap-to-reveal
 - **Amended:** 2026-09-15 — P4.3 review comments live in [ADR-0020](ADR-0020-review-comments.md)
+- **Amended:** 2026-12-25 — P4.5 activity feed emits review / rating cards ([ADR-0022](ADR-0022-activity-feed.md)); notes stay off feed cards
 - **Does not consume:** ADR-0007 (OpenSearch; still reserved)
 
 ## Context
@@ -87,7 +88,7 @@ Client may keep an in-progress log draft in `sessionStorage` keyed by content re
 
 **Redirects:** legacy `/movies|tv/{id}/similar` → `/…/activity?tab=similar`. Legacy `/fans` → `/activity` (preserves `?tab=` when present).
 
-**Profile Reviews** (`/u/{username}/reviews`) is a real paginated feed of the owner’s qualifying logs (same eligibility rule; default sort `recent`; title poster on each card). **Profile Activity** remains a stub (“No activity yet.”).
+**Profile Reviews** (`/u/{username}/reviews`) is a real paginated feed of the owner’s qualifying logs (same eligibility rule; default sort `recent`; title poster on each card). **Profile Activity** ships in P4.5 ([ADR-0022](ADR-0022-activity-feed.md)).
 
 ### Explicit non-goals (unchanged)
 
@@ -108,10 +109,9 @@ Client may keep an in-progress log draft in `sessionStorage` keyed by content re
 - Helpfulness ranking (`popular`) can differ from ADR-0015 title score on the same page.
 - Every non-author viewer needs an explicit reveal (tap → single-review GET, or `include_note_ids`) before spoiler text enters the tree, regardless of spoiler preference.
 - Title Activity consolidates Similar, Reviews, Ratings, and public Lists for a title; dedicated similar shelf URLs redirect there.
-- Profile Activity feed remains out of scope for this slice (Activity tab stub). Follows ship in P4.4 ([ADR-0021](ADR-0021-follows.md)).
+- Profile Activity feed ships in P4.5 ([ADR-0022](ADR-0022-activity-feed.md)). Follows ship in P4.4 ([ADR-0021](ADR-0021-follows.md)). Feed cards omit review note text.
 - Review eligibility and the no-RSC-cache rule still govern where comments may attach ([ADR-0020](ADR-0020-review-comments.md)).
 
 ## Future evolution
 
-- Activity-feed emission for new reviews / ratings / list events (profile Activity tab)
 - Permalinks and histograms (title hero stars stay ADR-0015)

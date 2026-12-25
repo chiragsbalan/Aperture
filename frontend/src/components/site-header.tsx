@@ -6,6 +6,7 @@ import { Suspense, type MouseEvent } from 'react';
 
 import { AccountMenu } from '@/components/account-menu';
 import { useAuth } from '@/components/auth-provider';
+import { BrandMark } from '@/components/brand-mark';
 import { SearchPageForm } from '@/components/search-page-form';
 import { SiteSearch } from '@/components/site-search';
 import { requestReturnToMarketing } from '@/lib/guest-landing-return';
@@ -59,8 +60,9 @@ export function SiteHeader() {
       <Link
         href="/"
         onClick={onBrandClick}
-        className="type-wordmark shrink-0 text-foreground"
+        className="type-wordmark inline-flex shrink-0 items-center gap-2 text-foreground"
       >
+        <BrandMark className="h-5 w-5" />
         Aperture
       </Link>
       <nav

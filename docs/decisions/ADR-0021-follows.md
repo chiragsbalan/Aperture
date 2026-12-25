@@ -51,11 +51,10 @@ Users owns the graph. Counters stay assembled in `app.api`.
 ## Consequences
 
 - Profile counters and sheets show live data.
-- Activity feed (P4.5) can join `follows` without a second graph.
+- Activity feed ([ADR-0022](ADR-0022-activity-feed.md)) joins `follows` without a second graph. Followed cards emit from this graph.
 - Account close, when it ships, still relies on the `deleted_at` trigger plus read filters.
 
 ## Future evolution
 
-- Activity events for `followed` (P4.5)
 - Follow recommendations
 - Username reclaim after hard delete

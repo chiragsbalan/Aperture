@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { CollectionSheet } from '@/components/collection-sheet';
+import { LoadMoreSentinel } from '@/components/load-more-sentinel';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import type { ProfileCollectionPersonItem } from '@/components/profile-collection';
 import { ListRowsSkeleton } from '@/components/skeleton';
@@ -206,18 +207,14 @@ export function ProfilePeopleSheet({
         </ul>
       ) : null}
 
-      {state.status === 'ready' && state.nextAfterId ? (
-        <button
-          type="button"
-          className="btn btn-lg mt-4"
-          disabled={loadingMore}
-          onClick={() => {
-            void loadMore();
-          }}
-        >
-          {loadingMore ? 'Loading…' : 'Load more'}
-        </button>
-      ) : null}
+      <LoadMoreSentinel
+        hasMore={state.status === 'ready' && state.nextAfterId != null}
+        loadingMore={loadingMore}
+        className="mt-4"
+        onLoadMore={() => {
+          void loadMore();
+        }}
+      />
     </CollectionSheet>
   );
 }

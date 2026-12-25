@@ -15,6 +15,24 @@ export function SkeletonBlock({ className = '' }: { className?: string }) {
   return <div aria-hidden className={`skeleton-pulse ${className}`} />;
 }
 
+/** Visible next-page placeholder. Dots pulse unless reduced motion is on. */
+export function LoadingEllipsis({ className = '' }: { className?: string }) {
+  return (
+    <p
+      className={`loading-ellipsis text-sm text-muted ${className}`.trim()}
+      role="status"
+      aria-live="polite"
+    >
+      Loading
+      <span className="loading-ellipsis-dots" aria-hidden>
+        <span>.</span>
+        <span>.</span>
+        <span>.</span>
+      </span>
+    </p>
+  );
+}
+
 export function SkeletonPoster({ className = '' }: { className?: string }) {
   return (
     <div
@@ -74,15 +92,28 @@ export function HomeRailsSkeleton({
           </div>
         </div>
       ) : null}
+      {shelves ? (
+        <section className="w-full text-left" aria-hidden>
+          <div className="border-b border-[var(--color-border)] pb-2">
+            <SkeletonBlock className="h-5 w-48 rounded-sm sm:w-56" />
+          </div>
+          <ul className="poster-grid home-rail-grid mt-5 sm:mt-6">
+            {Array.from({ length: TITLE_SHELF_PRIORITY_COUNT }, (_, index) => (
+              <li key={index} className="min-w-0">
+                <SkeletonPoster />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {Array.from({ length: 3 }, (_, rail) => (
         <section key={rail} className="w-full text-left" aria-hidden>
           <div className="border-b border-[var(--color-border)] pb-2">
             <SkeletonBlock className="h-5 w-40 rounded-sm sm:w-52" />
-            <SkeletonBlock className="mt-2 h-3 w-56 rounded-sm sm:w-72" />
           </div>
-          <ul className="mt-5 flex gap-3 overflow-hidden sm:mt-6 sm:gap-4">
+          <ul className="poster-grid home-rail-grid mt-5 sm:mt-6">
             {Array.from({ length: TITLE_SHELF_PRIORITY_COUNT }, (_, index) => (
-              <li key={index} className="w-[6.75rem] shrink-0 sm:w-36">
+              <li key={index} className="min-w-0">
                 <SkeletonPoster />
               </li>
             ))}
@@ -102,7 +133,7 @@ export function HomeRailsSkeleton({
         <div className="home-side-shelf">
           <SkeletonBlock className="h-3 w-16 rounded-sm" />
           <div className="home-side-shelf-pair">
-            {Array.from({ length: 6 }, (_, index) => (
+            {Array.from({ length: 10 }, (_, index) => (
               <SkeletonPoster key={index} />
             ))}
           </div>
@@ -133,7 +164,7 @@ export function HomeRailsSkeleton({
           <SkeletonBlock className="mt-3 h-3 w-16 rounded-sm" />
         </div>
         <div className="home-side-shelf">
-          <SkeletonBlock className="h-3 w-16 rounded-sm" />
+          <SkeletonBlock className="h-3 w-28 rounded-sm" />
           <SkeletonBlock className="mt-2 h-3 w-24 rounded-sm" />
         </div>
       </div>
@@ -360,6 +391,32 @@ export function ActivityPageSkeleton() {
         <ReviewsListSkeleton />
       </div>
     </div>
+  );
+}
+
+/** Profile / following activity rows. */
+export function ActivityFeedSkeleton({
+  count = 6,
+  className = 'mt-6',
+}: {
+  count?: number;
+  className?: string;
+} = {}) {
+  return (
+    <ul
+      className={`divide-y divide-[var(--color-border)] ${className}`}
+      aria-hidden
+    >
+      {Array.from({ length: count }, (_, index) => (
+        <li
+          key={index}
+          className="flex items-baseline justify-between gap-3 py-4"
+        >
+          <SkeletonBlock className="h-4 w-[70%] max-w-md rounded-sm" />
+          <SkeletonBlock className="h-3 w-16 shrink-0 rounded-sm" />
+        </li>
+      ))}
+    </ul>
   );
 }
 

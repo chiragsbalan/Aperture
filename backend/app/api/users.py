@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
+from app.api.activity import hydrate_activity_feed
 from app.auth.deps import CurrentIdentityDep, OptionalIdentityDep
 from app.core import r2 as r2_store
 from app.core.cache import get_cache
@@ -25,6 +27,7 @@ from app.lists.schemas import (
     ProfileListsPageResponse,
     SystemListResponse,
 )
+from app.users import activity as activity_events
 from app.users import avatars as avatars_service
 from app.users import service as users_service
 from app.users.rate_limit import (
@@ -35,6 +38,7 @@ from app.users.rate_limit import (
     enforce_users_suggest_rate_limit,
 )
 from app.users.schemas import (
+    ActivityPageResponse,
     AvatarConfirmRequest,
     AvatarUploadUrlRequest,
     AvatarUploadUrlResponse,
@@ -164,6 +168,77 @@ async def username_availability(
         caller_username=caller_username,
     )
     return UsernameAvailabilityResponse(status=status_value)
+
+
+def _activity_cursor(
+    after_occurred_at: datetime | None,
+    after_id: uuid.UUID | None,
+) -> tuple[datetime | None, uuid.UUID | None]:
+    if (after_occurred_at is None) != (after_id is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='after_occurred_at and after_id must be sent together',
+        )
+    return after_occurred_at, after_id
+
+
+def _activity_verbs(verb: list[str] | None) -> tuple[str, ...] | None:
+    try:
+        return activity_events.parse_activity_verbs(verb)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='Unknown activity verb',
+        ) from exc
+
+
+@router.get('/me/following/activity', response_model=ActivityPageResponse)
+async def list_my_following_activity(
+    request: Request,
+    identity: CurrentIdentityDep,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 24,
+    after_occurred_at: datetime | None = None,
+    after_id: uuid.UUID | None = None,
+    verb: Annotated[list[str] | None, Query()] = None,
+) -> ActivityPageResponse:
+    """Signed-in feed of people the caller follows. Excludes the caller."""
+    await enforce_users_public_rate_limit(
+        get_cache(),
+        settings=settings,
+        client_ip=resolve_client_ip(request, settings),
+    )
+    cursor_at, cursor_id = _activity_cursor(after_occurred_at, after_id)
+    verbs = _activity_verbs(verb)
+
+    async def fetch_raw(
+        after_at: datetime | None,
+        after_event_id: uuid.UUID | None,
+        batch_limit: int,
+    ):
+        try:
+            return await users_service.list_following_activity_events(
+                session,
+                viewer_identity_id=identity.id,
+                limit=batch_limit,
+                after_occurred_at=after_at,
+                after_id=after_event_id,
+                verbs=verbs,
+            )
+        except users_service.ProfileNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail='Profile not found',
+            ) from exc
+
+    return await hydrate_activity_feed(
+        session,
+        fetch_raw=fetch_raw,
+        limit=limit,
+        after_occurred_at=cursor_at,
+        after_id=cursor_id,
+    )
 
 
 @router.get('/me', response_model=ProfileResponse)
@@ -773,6 +848,58 @@ async def list_profile_following(
             detail='Profile not found',
         ) from exc
     return _follow_people_response(page)
+
+
+@router.get(
+    '/{username}/activity',
+    response_model=ActivityPageResponse,
+)
+async def list_profile_activity(
+    request: Request,
+    username: str,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 24,
+    after_occurred_at: datetime | None = None,
+    after_id: uuid.UUID | None = None,
+    verb: Annotated[list[str] | None, Query()] = None,
+) -> ActivityPageResponse:
+    """Public activity timeline for a live profile."""
+    await enforce_users_public_rate_limit(
+        get_cache(),
+        settings=settings,
+        client_ip=resolve_client_ip(request, settings),
+    )
+    cursor_at, cursor_id = _activity_cursor(after_occurred_at, after_id)
+    verbs = _activity_verbs(verb)
+
+    async def fetch_raw(
+        after_at: datetime | None,
+        after_event_id: uuid.UUID | None,
+        batch_limit: int,
+    ):
+        try:
+            return await users_service.list_profile_activity_events(
+                session,
+                username=username,
+                limit=batch_limit,
+                after_occurred_at=after_at,
+                after_id=after_event_id,
+                verbs=verbs,
+            )
+        except users_service.ProfileNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail='Profile not found',
+            ) from exc
+
+    return await hydrate_activity_feed(
+        session,
+        fetch_raw=fetch_raw,
+        limit=limit,
+        after_occurred_at=cursor_at,
+        after_id=cursor_id,
+    )
 
 
 @router.get('/{username}', response_model=PublicProfileResponse)
