@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { ProfileAvatar } from '@/components/profile-avatar';
 import { ReviewCommentsSheet } from '@/components/review-comments-sheet';
@@ -158,9 +158,13 @@ export function ReviewCard({
   const catalogId = contentId ?? content?.id ?? null;
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentCount, setCommentCount] = useState(review.comment_count ?? 0);
+  const commentCountRef = useRef(commentCount);
+  commentCountRef.current = commentCount;
 
   useEffect(() => {
-    setCommentCount(review.comment_count ?? 0);
+    const next = review.comment_count ?? 0;
+    commentCountRef.current = next;
+    setCommentCount(next);
   }, [review.comment_count]);
 
   function handleLike() {
@@ -315,11 +319,10 @@ export function ReviewCard({
             setCommentsOpen(false);
           }}
           onCountDelta={(delta) => {
-            setCommentCount((current) => {
-              const next = Math.max(0, current + delta);
-              onCommentCountChange?.(review.id, next);
-              return next;
-            });
+            const next = Math.max(0, commentCountRef.current + delta);
+            commentCountRef.current = next;
+            setCommentCount(next);
+            onCommentCountChange?.(review.id, next);
           }}
         />
       ) : null}

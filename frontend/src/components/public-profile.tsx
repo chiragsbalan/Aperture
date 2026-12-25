@@ -6,10 +6,13 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 
+import { FollowButton } from '@/components/follow-button';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import { ProfileNav } from '@/components/profile-nav';
 import {
@@ -17,18 +20,13 @@ import {
   type PeopleCollection,
 } from '@/components/profile-people-sheet';
 import { ProfileTabStage } from '@/components/profile-tab-stage';
+import { ProfileWatchedSheet } from '@/components/profile-watched-sheet';
 import { ProfileHeaderSkeleton } from '@/components/skeleton';
 import {
   apiErrorMessage,
   PROFILE_COLLECTIONS,
-  profileCollectionHref,
-  type ProfileCollectionSlug,
   type PublicProfile,
 } from '@/lib/profile';
-
-function isPeopleCollection(slug: string): slug is PeopleCollection {
-  return slug === 'followers' || slug === 'following';
-}
 
 type LoadState =
   | { status: 'loading' }
@@ -71,6 +69,9 @@ export function PublicProfileView({
   const [peopleSheet, setPeopleSheet] = useState<PeopleCollection | null>(null);
   const [peopleSheetCollection, setPeopleSheetCollection] =
     useState<PeopleCollection>('followers');
+  const [watchedSheetOpen, setWatchedSheetOpen] = useState(false);
+  const identityRef = useRef<HTMLDivElement>(null);
+  const [avatarSize, setAvatarSize] = useState<number | null>(null);
 
   useEffect(() => {
     const people = searchParams.get('people');
@@ -126,6 +127,31 @@ export function PublicProfileView({
     };
   }, [username]);
 
+  const profile = state.status === 'ok' ? state.profile : null;
+
+  useLayoutEffect(() => {
+    const node = identityRef.current;
+    if (node == null) {
+      return;
+    }
+    const media = window.matchMedia('(min-width: 640px)');
+    const sync = () => {
+      if (!media.matches) {
+        setAvatarSize(null);
+        return;
+      }
+      setAvatarSize(node.getBoundingClientRect().height);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(node);
+    media.addEventListener('change', sync);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener('change', sync);
+    };
+  }, [profile]);
+
   if (state.status === 'error') {
     return (
       <div className="mt-8 space-y-4">
@@ -145,36 +171,26 @@ export function PublicProfileView({
   }
 
   const isOwner = state.status === 'ok' ? state.profile.is_owner : false;
-  const profile = state.status === 'ok' ? state.profile : null;
   const title = profile
     ? profile.display_name?.trim() || profile.username
     : username;
+  const watchedCount = profile
+    ? (formatCount(profile.counts.movies + profile.counts.shows) ?? '0')
+    : null;
   const counters: Array<{
-    slug: ProfileCollectionSlug;
+    slug: PeopleCollection;
     label: string;
     value: string;
   }> | null = profile
     ? [
         {
-          slug: 'movies',
-          label: PROFILE_COLLECTIONS.movies.label,
-          value: formatCount(profile.counts.movies) ?? '0',
-        },
-        {
-          slug: 'shows',
-          label: PROFILE_COLLECTIONS.shows.label,
-          value: formatCount(profile.counts.shows) ?? '0',
-        },
-        {
           slug: 'followers',
           label: PROFILE_COLLECTIONS.followers.label,
-          // TODO(pc.6): real follow graph; API stubs 0 until then.
           value: formatCount(profile.counts.followers) ?? '0',
         },
         {
           slug: 'following',
           label: PROFILE_COLLECTIONS.following.label,
-          // TODO(pc.6): real follow graph; API stubs 0 until then.
           value: formatCount(profile.counts.following) ?? '0',
         },
       ]
@@ -184,26 +200,62 @@ export function PublicProfileView({
     <div className="text-left">
       {profile && counters ? (
         <header className="page-head flex flex-col gap-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-8">
-            <ProfileAvatar
-              username={profile.username}
-              displayName={profile.display_name}
-              avatarUrl={profile.avatar_url}
-              size="lg"
-            />
-            <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h1 className="type-page-lg text-foreground">{title}</h1>
-                <p className="mt-1 text-muted">@{profile.username}</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+            <div
+              className="h-24 w-24 shrink-0"
+              style={
+                avatarSize != null
+                  ? { width: avatarSize, height: avatarSize }
+                  : undefined
+              }
+            >
+              <ProfileAvatar
+                username={profile.username}
+                displayName={profile.display_name}
+                avatarUrl={profile.avatar_url}
+                size="lg"
+              />
+            </div>
+            <div ref={identityRef} className="min-w-0 flex-1">
+              <h1 className="type-page-lg text-foreground">{title}</h1>
+              <p className="mt-1 text-muted">@{profile.username}</p>
+              <div className="mt-3">
+                {profile.is_owner ? (
+                  <Link
+                    href="/settings"
+                    className="text-sm text-muted underline-offset-2 transition hover:text-foreground hover:underline"
+                  >
+                    Edit profile
+                  </Link>
+                ) : (
+                  <FollowButton
+                    username={profile.username}
+                    isFollowing={profile.is_following}
+                    onChanged={(nextFollowing) => {
+                      setState((current) => {
+                        if (current.status !== 'ok') {
+                          return current;
+                        }
+                        const delta = nextFollowing ? 1 : -1;
+                        return {
+                          status: 'ok',
+                          profile: {
+                            ...current.profile,
+                            is_following: nextFollowing,
+                            counts: {
+                              ...current.profile.counts,
+                              followers: Math.max(
+                                0,
+                                current.profile.counts.followers + delta,
+                              ),
+                            },
+                          },
+                        };
+                      });
+                    }}
+                  />
+                )}
               </div>
-              {profile.is_owner ? (
-                <Link
-                  href="/settings"
-                  className="shrink-0 text-sm text-muted underline-offset-2 transition hover:text-foreground hover:underline"
-                >
-                  Edit profile
-                </Link>
-              ) : null}
             </div>
           </div>
           {profile.bio ? (
@@ -242,58 +294,62 @@ export function PublicProfileView({
             </ul>
           )}
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            {watchedCount != null ? (
+              <div>
+                <dt className="sr-only">Watched</dt>
+                <dd>
+                  <button
+                    type="button"
+                    className="group block text-left"
+                    aria-label={`Watched: ${watchedCount}`}
+                    onClick={() => {
+                      setWatchedSheetOpen(true);
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="block text-muted transition-colors duration-[var(--duration-fast)] group-hover:text-foreground"
+                    >
+                      Watched
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="block font-medium text-foreground transition-colors duration-[var(--duration-fast)] group-hover:text-accent"
+                    >
+                      {watchedCount}
+                    </span>
+                  </button>
+                </dd>
+              </div>
+            ) : null}
             {counters.map((item) => {
               const label = `${item.label}: ${item.value}`;
-              const className = 'group block';
-              const copy = (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="block text-muted transition-colors duration-[var(--duration-fast)] group-hover:text-foreground"
-                  >
-                    {item.label}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="block font-medium text-foreground transition-colors duration-[var(--duration-fast)] group-hover:text-accent"
-                  >
-                    {item.value}
-                  </span>
-                </>
-              );
-              if (isPeopleCollection(item.slug)) {
-                const peopleSlug = item.slug;
-                return (
-                  <div key={item.slug}>
-                    <dt className="sr-only">{item.label}</dt>
-                    <dd>
-                      <button
-                        type="button"
-                        className={`${className} text-left`}
-                        aria-label={label}
-                        onClick={() => {
-                          setPeopleSheetCollection(peopleSlug);
-                          setPeopleSheet(peopleSlug);
-                        }}
-                      >
-                        {copy}
-                      </button>
-                    </dd>
-                  </div>
-                );
-              }
-
               return (
                 <div key={item.slug}>
                   <dt className="sr-only">{item.label}</dt>
                   <dd>
-                    <Link
-                      href={profileCollectionHref(profile.username, item.slug)}
-                      className={className}
+                    <button
+                      type="button"
+                      className="group block text-left"
                       aria-label={label}
+                      onClick={() => {
+                        setPeopleSheetCollection(item.slug);
+                        setPeopleSheet(item.slug);
+                      }}
                     >
-                      {copy}
-                    </Link>
+                      <span
+                        aria-hidden="true"
+                        className="block text-muted transition-colors duration-[var(--duration-fast)] group-hover:text-foreground"
+                      >
+                        {item.label}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="block font-medium text-foreground transition-colors duration-[var(--duration-fast)] group-hover:text-accent"
+                      >
+                        {item.value}
+                      </span>
+                    </button>
                   </dd>
                 </div>
               );
@@ -320,6 +376,16 @@ export function PublicProfileView({
         }}
         onClose={() => {
           setPeopleSheet(null);
+        }}
+      />
+      <ProfileWatchedSheet
+        username={username}
+        open={watchedSheetOpen}
+        onDismiss={() => {
+          setWatchedSheetOpen(false);
+        }}
+        onClose={() => {
+          setWatchedSheetOpen(false);
         }}
       />
     </div>

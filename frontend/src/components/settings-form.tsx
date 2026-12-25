@@ -19,7 +19,6 @@ import { FormSkeleton } from '@/components/skeleton';
 import { useUsernameAvailability } from '@/hooks/use-username-availability';
 import { assignHomeDocument } from '@/lib/assign-home';
 import { invalidatePublicWatchEntries } from '@/lib/library';
-import { applyThemePreference } from '@/lib/theme';
 import Link from 'next/link';
 import {
   useEffect,
@@ -45,7 +44,6 @@ export function SettingsForm() {
   const bioId = useId();
   const avatarId = useId();
   const websiteId = useId();
-  const themeId = useId();
   const spoilersId = useId();
   const languageId = useId();
   const languageHintId = useId();
@@ -130,7 +128,6 @@ export function SettingsForm() {
         setLinks(profile.links ?? []);
         setPreferences(profile.preferences);
         setRenameAvailableAt(profile.username_rename_available_at);
-        applyThemePreference(profile.preferences.theme);
       } catch {
         if (!cancelled) {
           setState({
@@ -157,7 +154,6 @@ export function SettingsForm() {
     setLinks(updated.links ?? []);
     setPreferences(updated.preferences);
     setRenameAvailableAt(updated.username_rename_available_at);
-    applyThemePreference(updated.preferences.theme);
   }
 
   async function onAvatarChange(event: ChangeEvent<HTMLInputElement>) {
@@ -558,28 +554,6 @@ export function SettingsForm() {
 
         <fieldset className="space-y-4" disabled={pending}>
           <legend className="type-section text-foreground">Preferences</legend>
-
-          <div>
-            <span id={`${themeId}-label`} className="block text-sm text-muted">
-              Theme
-            </span>
-            <FormSelect
-              id={themeId}
-              name="theme"
-              aria-labelledby={`${themeId}-label`}
-              value={preferences.theme}
-              options={[
-                { value: 'system', label: 'System' },
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' },
-              ]}
-              onChange={(theme) => {
-                setPreferences((prev) => ({ ...prev, theme }));
-                applyThemePreference(theme);
-              }}
-              className="mt-1"
-            />
-          </div>
 
           <div>
             <span

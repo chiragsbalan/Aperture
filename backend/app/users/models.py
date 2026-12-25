@@ -6,7 +6,16 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -47,4 +56,102 @@ class User(UuidPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __table_args__ = (
         UniqueConstraint('identity_id', name='uq_users_identity_id'),
         UniqueConstraint('username', name='uq_users_username'),
+    )
+
+
+class Follow(UuidPrimaryKeyMixin, TimestampMixin, Base):
+    """Directed follow edge. Soft-deleted users are purged from this table."""
+
+    __tablename__ = 'follows'
+
+    follower_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(),
+        ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    following_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(),
+        ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            'follower_user_id',
+            'following_user_id',
+            name='uq_follows_follower_following',
+        ),
+        CheckConstraint(
+            'follower_user_id <> following_user_id',
+            name='no_self_follow',
+        ),
+        Index(
+            'ix_follows_following_created',
+            'following_user_id',
+            'created_at',
+            'id',
+        ),
+        Index(
+            'ix_follows_follower_created',
+            'follower_user_id',
+            'created_at',
+            'id',
+        ),
+    )
+
+
+class ActivityEvent(UuidPrimaryKeyMixin, TimestampMixin, Base):
+    """One current public action. Soft-deleted actors are purged by trigger."""
+
+    __tablename__ = 'activity_events'
+
+    actor_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(),
+        ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    verb: Mapped[str] = mapped_column(String(32), nullable=False)
+    object_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    object_id: Mapped[uuid.UUID] = mapped_column(Uuid(), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+    payload: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            'object_type',
+            'object_id',
+            name='uq_activity_events_object',
+        ),
+        CheckConstraint(
+            'verb IN ('
+            "'watched', 'rated', 'reviewed', 'watchlisted', 'listed', "
+            "'followed', 'liked', 'disliked', 'commented'"
+            ')',
+            name='verb',
+        ),
+        CheckConstraint(
+            'object_type IN ('
+            "'watch_entry', 'list_item', 'custom_list', 'follow', "
+            "'review_vote', 'review_comment'"
+            ')',
+            name='object_type',
+        ),
+        Index(
+            'ix_activity_events_actor_occurred',
+            'actor_user_id',
+            'occurred_at',
+            'id',
+        ),
+        Index(
+            'ix_activity_events_occurred',
+            'occurred_at',
+            'id',
+        ),
     )

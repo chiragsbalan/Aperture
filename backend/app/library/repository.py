@@ -58,6 +58,68 @@ async def insert_entry(
     return entry
 
 
+async def get_entries_by_ids(
+    session: AsyncSession,
+    entry_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, WatchEntry]:
+    """Return watch entries keyed by id."""
+    if not entry_ids:
+        return {}
+    result = await session.execute(
+        select(WatchEntry).where(WatchEntry.id.in_(entry_ids))
+    )
+    return {row.id: row for row in result.scalars().all()}
+
+
+async def list_vote_ids_for_entry(
+    session: AsyncSession,
+    *,
+    watch_entry_id: uuid.UUID,
+) -> list[uuid.UUID]:
+    """Return vote ids for one diary log."""
+    result = await session.execute(
+        select(ReviewVote.id).where(ReviewVote.watch_entry_id == watch_entry_id)
+    )
+    return list(result.scalars().all())
+
+
+async def list_comment_ids_for_entry(
+    session: AsyncSession,
+    *,
+    watch_entry_id: uuid.UUID,
+) -> list[uuid.UUID]:
+    """Return comment ids for one diary log."""
+    result = await session.execute(
+        select(ReviewComment.id).where(ReviewComment.watch_entry_id == watch_entry_id)
+    )
+    return list(result.scalars().all())
+
+
+async def list_reply_ids(
+    session: AsyncSession,
+    *,
+    parent_id: uuid.UUID,
+) -> list[uuid.UUID]:
+    """Return reply ids for a top-level comment."""
+    result = await session.execute(
+        select(ReviewComment.id).where(ReviewComment.parent_id == parent_id)
+    )
+    return list(result.scalars().all())
+
+
+async def get_comments_by_ids(
+    session: AsyncSession,
+    comment_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, ReviewComment]:
+    """Return comments keyed by id."""
+    if not comment_ids:
+        return {}
+    result = await session.execute(
+        select(ReviewComment).where(ReviewComment.id.in_(comment_ids))
+    )
+    return {row.id: row for row in result.scalars().all()}
+
+
 async def get_entry_for_owner(
     session: AsyncSession,
     *,

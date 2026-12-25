@@ -10,7 +10,7 @@ export function ProfileTabPlaceholder({
   description = 'Nothing here yet.',
 }: ProfileTabPlaceholderProps) {
   return (
-    <section className="mt-10 text-left">
+    <section className="text-left">
       {title != null && title !== '' ? (
         <h2 className="type-page-lg text-foreground">{title}</h2>
       ) : null}

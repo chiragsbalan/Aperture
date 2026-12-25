@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { useAuth } from '@/components/auth-provider';
+import { LoadMoreSentinel } from '@/components/load-more-sentinel';
 import { ReviewCard } from '@/components/review-card';
 import { DiaryCardsSkeleton } from '@/components/skeleton';
 import { toLibraryContentType } from '@/lib/library';
@@ -133,6 +134,7 @@ export function ProfileReviews({ username }: { username: string }) {
       return;
     }
     setLoadingMore(true);
+    setError(null);
     const nextPage = page + 1;
     const result = await fetchUserReviews(username, {
       page: nextPage,
@@ -157,29 +159,29 @@ export function ProfileReviews({ username }: { username: string }) {
   }
 
   return (
-    <section className="mt-10 text-left">
+    <section className="text-left">
       {status === 'loading' || !prefsReady ? (
         <div role="status" aria-busy="true">
           <span className="sr-only">Loading…</span>
-          <DiaryCardsSkeleton className="mt-0" />
+          <DiaryCardsSkeleton className="mt-0 pt-4" />
         </div>
       ) : null}
 
       {status === 'error' ? (
-        <p className="text-[var(--color-danger)]" role="alert">
+        <p className="pt-4 text-[var(--color-danger)]" role="alert">
           {error}
         </p>
       ) : null}
 
       {status === 'ready' && items.length === 0 ? (
-        <p className="text-muted">No reviews yet.</p>
+        <p className="pt-4 text-muted">No reviews yet.</p>
       ) : null}
 
       {status === 'ready' && items.length > 0 ? (
         <>
-          <ul className="space-y-8">
+          <ul>
             {items.map((review) => (
-              <li key={review.id}>
+              <li key={review.id} className="py-4">
                 <ReviewCard
                   review={review}
                   signedIn={signedIn}
@@ -204,21 +206,14 @@ export function ProfileReviews({ username }: { username: string }) {
               </li>
             ))}
           </ul>
-          {items.length < total ? (
-            <div className="mt-8">
-              <button
-                type="button"
-                className="btn btn-lg"
-                disabled={loadingMore}
-                aria-busy={loadingMore}
-                onClick={() => {
-                  void handleLoadMore();
-                }}
-              >
-                {loadingMore ? 'Loading…' : 'Load more'}
-              </button>
-            </div>
-          ) : null}
+          <LoadMoreSentinel
+            hasMore={items.length < total}
+            loadingMore={loadingMore}
+            paused={error != null}
+            onLoadMore={() => {
+              void handleLoadMore();
+            }}
+          />
         </>
       ) : null}
 

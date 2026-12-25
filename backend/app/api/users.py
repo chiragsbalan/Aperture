@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
+from app.api.activity import hydrate_activity_feed
 from app.auth.deps import CurrentIdentityDep, OptionalIdentityDep
 from app.core import r2 as r2_store
 from app.core.cache import get_cache
@@ -25,18 +27,24 @@ from app.lists.schemas import (
     ProfileListsPageResponse,
     SystemListResponse,
 )
+from app.users import activity as activity_events
 from app.users import avatars as avatars_service
 from app.users import service as users_service
+from app.users.models import ActivityEvent
 from app.users.rate_limit import (
     enforce_avatar_write_rate_limit,
+    enforce_follow_write_rate_limit,
     enforce_username_availability_rate_limit,
     enforce_users_public_rate_limit,
     enforce_users_suggest_rate_limit,
 )
 from app.users.schemas import (
+    ActivityPageResponse,
     AvatarConfirmRequest,
     AvatarUploadUrlRequest,
     AvatarUploadUrlResponse,
+    FollowPeoplePageResponse,
+    FollowPersonItem,
     PreferencesPatchRequest,
     PreferencesResponse,
     ProfileCounts,
@@ -77,7 +85,7 @@ async def _build_public_profile_response(
     session: DbSessionDep,
     *,
     profile: users_service.PublicProfile,
-    viewer_identity_id: object | None,
+    viewer_identity_id: uuid.UUID | None,
 ) -> PublicProfileResponse:
     """Assemble public shell + counters in the API layer (not Users domain)."""
     is_owner = (
@@ -93,6 +101,17 @@ async def _build_public_profile_response(
         owner_user_id=profile.id,
         content_type='tv_show',
     )
+    followers, following = await users_service.follow_counts(
+        session,
+        user_id=profile.id,
+    )
+    is_following: bool | None = None
+    if viewer_identity_id is not None and not is_owner:
+        is_following = await users_service.is_following(
+            session,
+            viewer_identity_id=viewer_identity_id,
+            target_user_id=profile.id,
+        )
     return PublicProfileResponse(
         username=profile.username,
         display_name=profile.display_name,
@@ -101,11 +120,12 @@ async def _build_public_profile_response(
         website_url=profile.website_url,
         links=normalize_links(profile.links),
         is_owner=is_owner,
+        is_following=is_following,
         counts=ProfileCounts(
             movies=movies,
             shows=shows,
-            followers=0,
-            following=0,
+            followers=followers,
+            following=following,
         ),
     )
 
@@ -149,6 +169,77 @@ async def username_availability(
         caller_username=caller_username,
     )
     return UsernameAvailabilityResponse(status=status_value)
+
+
+def _activity_cursor(
+    after_occurred_at: datetime | None,
+    after_id: uuid.UUID | None,
+) -> tuple[datetime | None, uuid.UUID | None]:
+    if (after_occurred_at is None) != (after_id is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='after_occurred_at and after_id must be sent together',
+        )
+    return after_occurred_at, after_id
+
+
+def _activity_verbs(verb: list[str] | None) -> tuple[str, ...] | None:
+    try:
+        return activity_events.parse_activity_verbs(verb)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='Unknown activity verb',
+        ) from exc
+
+
+@router.get('/me/following/activity', response_model=ActivityPageResponse)
+async def list_my_following_activity(
+    request: Request,
+    identity: CurrentIdentityDep,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 24,
+    after_occurred_at: datetime | None = None,
+    after_id: uuid.UUID | None = None,
+    verb: Annotated[list[str] | None, Query()] = None,
+) -> ActivityPageResponse:
+    """Signed-in feed of people the caller follows. Excludes the caller."""
+    await enforce_users_public_rate_limit(
+        get_cache(),
+        settings=settings,
+        client_ip=resolve_client_ip(request, settings),
+    )
+    cursor_at, cursor_id = _activity_cursor(after_occurred_at, after_id)
+    verbs = _activity_verbs(verb)
+
+    async def fetch_raw(
+        after_at: datetime | None,
+        after_event_id: uuid.UUID | None,
+        batch_limit: int,
+    ) -> list[ActivityEvent]:
+        try:
+            return await users_service.list_following_activity_events(
+                session,
+                viewer_identity_id=identity.id,
+                limit=batch_limit,
+                after_occurred_at=after_at,
+                after_id=after_event_id,
+                verbs=verbs,
+            )
+        except users_service.ProfileNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail='Profile not found',
+            ) from exc
+
+    return await hydrate_activity_feed(
+        session,
+        fetch_raw=fetch_raw,
+        limit=limit,
+        after_occurred_at=cursor_at,
+        after_id=cursor_id,
+    )
 
 
 @router.get('/me', response_model=ProfileResponse)
@@ -607,6 +698,209 @@ async def list_public_watch_entries(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc) or 'Invalid diary filters',
         ) from exc
+
+
+def _follow_people_response(
+    page: users_service.FollowPeoplePage,
+) -> FollowPeoplePageResponse:
+    return FollowPeoplePageResponse(
+        items=[
+            FollowPersonItem(
+                id=item.id,
+                username=item.username,
+                display_name=item.display_name,
+                avatar_url=item.avatar_url,
+            )
+            for item in page.items
+        ],
+        total=page.total,
+        next_after_id=page.next_after_id,
+    )
+
+
+@router.post(
+    '/{username}/follow',
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def follow_profile(
+    username: str,
+    identity: CurrentIdentityDep,
+    session: DbSessionDep,
+    settings: SettingsDep,
+) -> Response:
+    """Follow a live profile. Idempotent when already following."""
+    await enforce_follow_write_rate_limit(
+        get_cache(),
+        settings=settings,
+        identity_id=identity.id,
+    )
+    try:
+        await users_service.follow_user(
+            session,
+            follower_identity_id=identity.id,
+            target_username=username,
+        )
+    except users_service.ProfileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='Profile not found',
+        ) from exc
+    except users_service.SelfFollowError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='You cannot follow yourself',
+        ) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    '/{username}/follow',
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def unfollow_profile(
+    username: str,
+    identity: CurrentIdentityDep,
+    session: DbSessionDep,
+    settings: SettingsDep,
+) -> Response:
+    """Unfollow a live profile. Idempotent when not following."""
+    await enforce_follow_write_rate_limit(
+        get_cache(),
+        settings=settings,
+        identity_id=identity.id,
+    )
+    try:
+        await users_service.unfollow_user(
+            session,
+            follower_identity_id=identity.id,
+            target_username=username,
+        )
+    except users_service.ProfileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='Profile not found',
+        ) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    '/{username}/followers',
+    response_model=FollowPeoplePageResponse,
+)
+async def list_profile_followers(
+    request: Request,
+    username: str,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 24,
+    after_id: uuid.UUID | None = None,
+) -> FollowPeoplePageResponse:
+    """Public followers list for a live profile."""
+    await enforce_users_public_rate_limit(
+        get_cache(),
+        settings=settings,
+        client_ip=resolve_client_ip(request, settings),
+    )
+    try:
+        page = await users_service.list_follow_people(
+            session,
+            username=username,
+            followers=True,
+            after_id=after_id,
+            limit=limit,
+        )
+    except users_service.ProfileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='Profile not found',
+        ) from exc
+    return _follow_people_response(page)
+
+
+@router.get(
+    '/{username}/following',
+    response_model=FollowPeoplePageResponse,
+)
+async def list_profile_following(
+    request: Request,
+    username: str,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 24,
+    after_id: uuid.UUID | None = None,
+) -> FollowPeoplePageResponse:
+    """Public following list for a live profile."""
+    await enforce_users_public_rate_limit(
+        get_cache(),
+        settings=settings,
+        client_ip=resolve_client_ip(request, settings),
+    )
+    try:
+        page = await users_service.list_follow_people(
+            session,
+            username=username,
+            followers=False,
+            after_id=after_id,
+            limit=limit,
+        )
+    except users_service.ProfileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='Profile not found',
+        ) from exc
+    return _follow_people_response(page)
+
+
+@router.get(
+    '/{username}/activity',
+    response_model=ActivityPageResponse,
+)
+async def list_profile_activity(
+    request: Request,
+    username: str,
+    session: DbSessionDep,
+    settings: SettingsDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 24,
+    after_occurred_at: datetime | None = None,
+    after_id: uuid.UUID | None = None,
+    verb: Annotated[list[str] | None, Query()] = None,
+) -> ActivityPageResponse:
+    """Public activity timeline for a live profile."""
+    await enforce_users_public_rate_limit(
+        get_cache(),
+        settings=settings,
+        client_ip=resolve_client_ip(request, settings),
+    )
+    cursor_at, cursor_id = _activity_cursor(after_occurred_at, after_id)
+    verbs = _activity_verbs(verb)
+
+    async def fetch_raw(
+        after_at: datetime | None,
+        after_event_id: uuid.UUID | None,
+        batch_limit: int,
+    ) -> list[ActivityEvent]:
+        try:
+            return await users_service.list_profile_activity_events(
+                session,
+                username=username,
+                limit=batch_limit,
+                after_occurred_at=after_at,
+                after_id=after_event_id,
+                verbs=verbs,
+            )
+        except users_service.ProfileNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail='Profile not found',
+            ) from exc
+
+    return await hydrate_activity_feed(
+        session,
+        fetch_raw=fetch_raw,
+        limit=limit,
+        after_occurred_at=cursor_at,
+        after_id=cursor_id,
+    )
 
 
 @router.get('/{username}', response_model=PublicProfileResponse)

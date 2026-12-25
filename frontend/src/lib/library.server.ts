@@ -7,6 +7,7 @@ import { cookies, headers } from 'next/headers';
 import { upstreamApiBaseUrl } from '@/lib/api';
 import { accessCookieName } from '@/lib/auth-cookies';
 import { UPSTREAM_FETCH_TIMEOUT_MS } from '@/lib/bff-proxy';
+import type { ActivityEvent, ActivityPage } from '@/lib/activity';
 import type {
   LibraryContentSummary,
   SystemListResponse,
@@ -18,21 +19,37 @@ import {
   clientIpFromForwardedFor,
 } from '@/lib/trusted-client-headers';
 
-export const HOME_WATCHLIST_LIMIT = 12;
+export const HOME_WATCHLIST_LIMIT = 24;
 export const HOME_DIARY_LIMIT = 8;
+export const HOME_FRIENDS_WATCHING_LIMIT = 6;
+/** Over-fetch so hydrate drops still leave a full rail of six. */
+export const HOME_FRIENDS_WATCHING_FETCH_LIMIT = 18;
+
+function isHomeFriendLog(item: ActivityEvent): boolean {
+  return (
+    (item.verb === 'watched' ||
+      item.verb === 'rated' ||
+      item.verb === 'reviewed') &&
+    item.content != null
+  );
+}
 
 export interface HomeSideShelves {
   watchlist: LibraryContentSummary[];
   diary: WatchEntry[];
+  friendsWatching: ActivityEvent[];
   watchlistFailed: boolean;
   diaryFailed: boolean;
+  friendsWatchingFailed: boolean;
 }
 
 const FAILED_SHELVES: HomeSideShelves = {
   watchlist: [],
   diary: [],
+  friendsWatching: [],
   watchlistFailed: true,
   diaryFailed: true,
+  friendsWatchingFailed: true,
 };
 
 async function libraryUpstreamHeaders(access: string): Promise<Headers> {
@@ -75,7 +92,7 @@ async function fetchLibraryJson<T>(
   }
 }
 
-/** Newest watchlist titles and diary logs for the signed-in home gutters. */
+/** Newest watchlist, diary, and friend-log shelves for signed-in home. */
 export async function fetchHomeSideShelves(): Promise<HomeSideShelves> {
   const jar = await cookies();
   const access = jar.get(accessCookieName())?.value;
@@ -83,13 +100,17 @@ export async function fetchHomeSideShelves(): Promise<HomeSideShelves> {
     return FAILED_SHELVES;
   }
 
-  const [watchlist, diary] = await Promise.all([
+  const [watchlist, diary, friendsWatching] = await Promise.all([
     fetchLibraryJson<SystemListResponse>(
       `/api/v1/me/watchlist?page=1&limit=${HOME_WATCHLIST_LIMIT}`,
       access,
     ),
     fetchLibraryJson<WatchEntriesPage>(
       `/api/v1/me/watch-entries?page=1&limit=${HOME_DIARY_LIMIT}`,
+      access,
+    ),
+    fetchLibraryJson<ActivityPage>(
+      `/api/v1/users/me/following/activity?limit=${HOME_FRIENDS_WATCHING_FETCH_LIMIT}&verb=watched&verb=rated&verb=reviewed`,
       access,
     ),
   ]);
@@ -99,7 +120,11 @@ export async function fetchHomeSideShelves(): Promise<HomeSideShelves> {
       .slice(0, HOME_WATCHLIST_LIMIT)
       .map((item) => item.content),
     diary: (diary?.items ?? []).slice(0, HOME_DIARY_LIMIT),
+    friendsWatching: (friendsWatching?.items ?? [])
+      .filter(isHomeFriendLog)
+      .slice(0, HOME_FRIENDS_WATCHING_LIMIT),
     watchlistFailed: watchlist == null,
     diaryFailed: diary == null,
+    friendsWatchingFailed: friendsWatching == null,
   };
 }

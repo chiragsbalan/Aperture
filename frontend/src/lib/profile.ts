@@ -39,7 +39,21 @@ export interface PublicProfile {
   website_url: string | null;
   links: ProfileLink[];
   is_owner: boolean;
+  is_following: boolean | null;
   counts: ProfileCounts;
+}
+
+export interface FollowPersonItem {
+  id: string;
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+}
+
+export interface FollowPeoplePage {
+  items: FollowPersonItem[];
+  total: number;
+  next_after_id?: string | null;
 }
 
 /** Diary is the profile wall (index). Other tabs are secondary. */

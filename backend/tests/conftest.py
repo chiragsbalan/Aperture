@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 # Must run before importing the FastAPI app (settings require DATABASE_URL).
 os.environ.setdefault(
@@ -44,6 +45,7 @@ def _clear_settings_cache() -> Iterator[None]:
     from app.search.rate_limit import reset_search_rate_limit_fallback
     from app.users.bloom import reset_username_bloom
     from app.users.rate_limit import (
+        reset_follow_rate_limit_fallback,
         reset_username_availability_rate_limit_fallback,
         reset_users_public_rate_limit_fallback,
         reset_users_suggest_rate_limit_fallback,
@@ -68,6 +70,7 @@ def _clear_settings_cache() -> Iterator[None]:
     reset_users_public_rate_limit_fallback()
     reset_username_availability_rate_limit_fallback()
     reset_users_suggest_rate_limit_fallback()
+    reset_follow_rate_limit_fallback()
     yield
     get_settings.cache_clear()
     reset_cache()
@@ -88,6 +91,37 @@ def _clear_settings_cache() -> Iterator[None]:
     reset_users_public_rate_limit_fallback()
     reset_username_availability_rate_limit_fallback()
     reset_users_suggest_rate_limit_fallback()
+    reset_follow_rate_limit_fallback()
+
+
+@pytest.fixture(scope='session', autouse=True)
+def _upgrade_integration_schema(request: pytest.FixtureRequest) -> None:
+    """Apply Alembic head before integration tests.
+
+    GitHub CI starts from empty Postgres. ``test_activity_api`` sorts before
+    ``test_alembic_migrate``, so the suite cannot rely on a later migrate.
+    """
+    if not any(
+        item.get_closest_marker('integration') is not None
+        for item in request.session.items
+    ):
+        return
+
+    from alembic import command
+    from alembic.config import Config
+    from app.core.config import get_settings
+
+    database_url = get_settings().database_url
+    host = database_url.split('@')[-1]
+    if not (
+        host.startswith('localhost:')
+        or host.startswith('127.0.0.1:')
+        or host.startswith('db:')
+    ):
+        raise RuntimeError('Refusing to migrate a non-local DATABASE_URL during tests')
+
+    backend_dir = Path(__file__).resolve().parents[1]
+    command.upgrade(Config(str(backend_dir / 'alembic.ini')), 'head')
 
 
 @pytest.fixture

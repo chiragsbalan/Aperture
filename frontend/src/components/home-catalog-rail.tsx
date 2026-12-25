@@ -8,7 +8,6 @@ interface HomeCatalogRailProps {
   /** Section heading id (unique on the page). */
   headingId: string;
   title: string;
-  description: string;
   emptyMessage: string;
   items: TopMovie[];
   kind: 'movie' | 'tv';
@@ -20,12 +19,11 @@ interface HomeCatalogRailProps {
 
 /**
  * Home poster rail for signed-in `/` and the guest landing (now in theatres /
- * top movies / top TV).
+ * top movies / top TV). Shows one poster-grid row; See all opens the shelf.
  */
 export function HomeCatalogRail({
   headingId,
   title,
-  description,
   emptyMessage,
   items,
   kind,
@@ -41,9 +39,6 @@ export function HomeCatalogRail({
           <HeadingTag id={headingId} className="type-rail text-foreground">
             {title}
           </HeadingTag>
-          {items.length === 0 ? null : (
-            <p className="mt-1 text-sm text-muted">{description}</p>
-          )}
         </div>
         {items.length > 0 ? (
           <Link
@@ -60,8 +55,8 @@ export function HomeCatalogRail({
           {emptyMessage}
         </p>
       ) : (
-        <ul className="poster-grid mt-5 sm:mt-6">
-          {items.map((item) => (
+        <ul className="poster-grid home-rail-grid mt-5 sm:mt-6">
+          {items.slice(0, 6).map((item) => (
             <li key={`${kind}:${item.tmdb_id}`} className="min-w-0">
               <TitleNavPoster
                 tmdbId={item.tmdb_id}

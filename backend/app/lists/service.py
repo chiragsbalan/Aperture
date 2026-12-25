@@ -31,6 +31,7 @@ from app.lists.schemas import (
     TitlePublicListsPageResponse,
 )
 from app.metadata import service as metadata_service
+from app.users import activity as activity_events
 from app.users import service as users_service
 
 logger = logging.getLogger(__name__)
@@ -88,6 +89,43 @@ async def _require_owner_user_id(
     if profile is None:
         raise ProfileRequiredError('profile not found')
     return profile.id
+
+
+async def _emit_public_list_cards(
+    session: AsyncSession,
+    *,
+    list_row: List,
+) -> None:
+    """Emit listed cards for a public custom list and its current items."""
+    await activity_events.upsert_event(
+        session,
+        actor_user_id=list_row.owner_user_id,
+        verb=activity_events.VERB_LISTED,
+        object_type=activity_events.OBJECT_CUSTOM_LIST,
+        object_id=list_row.id,
+        occurred_at=list_row.created_at or activity_events.utcnow(),
+        payload={
+            'list_id': str(list_row.id),
+            'list_title': list_row.title,
+        },
+    )
+    items = await lists_repository.list_all_items(session, list_id=list_row.id)
+    for item in items:
+        await activity_events.upsert_event(
+            session,
+            actor_user_id=list_row.owner_user_id,
+            verb=activity_events.VERB_LISTED,
+            object_type=activity_events.OBJECT_LIST_ITEM,
+            object_id=item.id,
+            occurred_at=item.created_at or activity_events.utcnow(),
+            payload={
+                'list_id': str(list_row.id),
+                'list_kind': 'custom',
+                'list_title': list_row.title,
+                'content_type': item.content_type,
+                'content_id': str(item.content_id),
+            },
+        )
 
 
 def _parse_ref(*, content_type: str, content_id: uuid.UUID) -> ParsedRef:
@@ -408,6 +446,23 @@ async def add_system_list_item(
             raise
         item = existing
 
+    if kind == 'watchlist':
+        await activity_events.upsert_event(
+            session,
+            actor_user_id=locked.owner_user_id,
+            verb=activity_events.VERB_WATCHLISTED,
+            object_type=activity_events.OBJECT_LIST_ITEM,
+            object_id=item.id,
+            occurred_at=activity_events.utcnow(),
+            payload={
+                'list_id': str(locked.id),
+                'list_kind': 'watchlist',
+                'list_title': locked.title,
+                'content_type': item.content_type,
+                'content_id': str(item.content_id),
+            },
+        )
+
     await session.commit()
     await _invalidate_system_list_cache(
         cache,
@@ -460,6 +515,18 @@ async def remove_system_list_item(
     if locked is None:
         return owner_user_id
 
+    existing = await lists_repository.get_item_by_content(
+        session,
+        list_id=locked.id,
+        content_type=ref.db_type,
+        content_id=ref.content_id,
+    )
+    if existing is not None and kind == 'watchlist':
+        await activity_events.delete_event(
+            session,
+            object_type=activity_events.OBJECT_LIST_ITEM,
+            object_id=existing.id,
+        )
     await lists_repository.delete_item_by_content(
         session,
         list_id=locked.id,
@@ -678,6 +745,19 @@ async def create_custom_list(
         description=cleaned_description,
         visibility=visibility,
     )
+    if visibility == 'public':
+        await activity_events.upsert_event(
+            session,
+            actor_user_id=owner_user_id,
+            verb=activity_events.VERB_LISTED,
+            object_type=activity_events.OBJECT_CUSTOM_LIST,
+            object_id=list_row.id,
+            occurred_at=activity_events.utcnow(),
+            payload={
+                'list_id': str(list_row.id),
+                'list_title': list_row.title,
+            },
+        )
     await session.commit()
     return _detail_from_row(list_row, 0, is_owner=True)
 
@@ -716,6 +796,8 @@ async def patch_custom_list(
         identity_id=identity_id,
         list_id=list_id,
     )
+    previous_visibility = locked.visibility
+    previous_title = locked.title
     if title is not None:
         cleaned = title.strip()
         if not cleaned:
@@ -731,6 +813,19 @@ async def patch_custom_list(
         if visibility not in VISIBILITIES:
             raise UnsupportedListContentError('invalid visibility')
         locked.visibility = visibility
+    if locked.title != previous_title and locked.visibility == 'public':
+        await activity_events.rewrite_list_title(
+            session,
+            list_id=locked.id,
+            list_title=locked.title,
+        )
+    if previous_visibility == 'public' and locked.visibility != 'public':
+        await activity_events.delete_listed_events_for_list(
+            session,
+            list_id=locked.id,
+        )
+    elif previous_visibility != 'public' and locked.visibility == 'public':
+        await _emit_public_list_cards(session, list_row=locked)
     await session.commit()
     await session.refresh(locked)
     item_count = await lists_repository.count_items(session, list_id=locked.id)
@@ -748,6 +843,10 @@ async def delete_custom_list(
         session,
         identity_id=identity_id,
         list_id=list_id,
+    )
+    await activity_events.delete_listed_events_for_list(
+        session,
+        list_id=locked.id,
     )
     await lists_repository.delete_list(session, list_id=locked.id)
     await session.commit()
@@ -842,6 +941,23 @@ async def add_custom_list_item(
             raise
         item = existing
 
+    if locked.visibility == 'public':
+        await activity_events.upsert_event(
+            session,
+            actor_user_id=locked.owner_user_id,
+            verb=activity_events.VERB_LISTED,
+            object_type=activity_events.OBJECT_LIST_ITEM,
+            object_id=item.id,
+            occurred_at=activity_events.utcnow(),
+            payload={
+                'list_id': str(locked.id),
+                'list_kind': 'custom',
+                'list_title': locked.title,
+                'content_type': item.content_type,
+                'content_id': str(item.content_id),
+            },
+        )
+
     await session.commit()
     summaries = await metadata_service.get_content_summaries(
         session,
@@ -864,6 +980,11 @@ async def remove_custom_list_item(
         session,
         identity_id=identity_id,
         list_id=list_id,
+    )
+    await activity_events.delete_event(
+        session,
+        object_type=activity_events.OBJECT_LIST_ITEM,
+        object_id=item_id,
     )
     deleted = await lists_repository.delete_item_by_id(
         session,

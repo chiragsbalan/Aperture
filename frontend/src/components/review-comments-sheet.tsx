@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom';
 import { CommentBody } from '@/components/comment-body';
 import { CollectionSheet } from '@/components/collection-sheet';
 import { ProfileAvatar } from '@/components/profile-avatar';
-import { SkeletonBlock } from '@/components/skeleton';
+import { LoadingEllipsis, SkeletonBlock } from '@/components/skeleton';
 import { TrashOutlineIcon } from '@/components/shelf-chrome-icons';
 import {
   COMMENT_BODY_MAX,
@@ -85,12 +85,12 @@ function CommentWindowSentinel({
   }
 
   return (
-    <div ref={sentinelRef} className="h-8" aria-busy={loadingMore || undefined}>
-      {loadingMore ? (
-        <span className="sr-only" role="status" aria-live="polite">
-          Loading more comments…
-        </span>
-      ) : null}
+    <div
+      ref={sentinelRef}
+      className="py-2"
+      aria-busy={loadingMore || undefined}
+    >
+      {loadingMore ? <LoadingEllipsis /> : <div className="h-8" aria-hidden />}
     </div>
   );
 }

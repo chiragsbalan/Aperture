@@ -11,8 +11,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.users import activity as activity_events
 from app.users import repository as users_repository
-from app.users.models import User
+from app.users.models import ActivityEvent, User
 from app.users.preferences import (
     PreferencesDict,
     merge_preference_patch,
@@ -441,4 +442,248 @@ async def update_owned_preferences(
         theme=theme,
         spoilers=spoilers,
         language=language,
+    )
+
+
+class SelfFollowError(Exception):
+    """Caller attempted to follow their own profile."""
+
+
+@dataclass(frozen=True, slots=True)
+class FollowPerson:
+    """One live person in a followers / following window.
+
+    ``id`` is the follow-edge id so keyset cursors stay stable.
+    """
+
+    id: uuid.UUID
+    username: str
+    display_name: str | None
+    avatar_url: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class FollowPeoplePage:
+    """Keyset page of followers or following."""
+
+    items: list[FollowPerson]
+    total: int
+    next_after_id: uuid.UUID | None
+
+
+async def _live_user_by_username(
+    session: AsyncSession,
+    username: str,
+) -> User:
+    profile = await get_public_profile(session, username=username)
+    user = await users_repository.get_user_by_id(session, profile.id)
+    if user is None or user.deleted_at is not None or user.username is None:
+        raise ProfileNotFoundError('profile not found')
+    return user
+
+
+async def follow_user(
+    session: AsyncSession,
+    *,
+    follower_identity_id: uuid.UUID,
+    target_username: str,
+) -> None:
+    """Create a follow edge. Idempotent when the edge already exists."""
+    follower = await users_repository.get_user_by_identity_id(
+        session,
+        follower_identity_id,
+    )
+    if follower is None:
+        raise ProfileNotFoundError('profile not found')
+    target = await _live_user_by_username(session, target_username)
+    if follower.id == target.id:
+        raise SelfFollowError('cannot follow yourself')
+    existing = await users_repository.get_follow(
+        session,
+        follower_user_id=follower.id,
+        following_user_id=target.id,
+    )
+    if existing is not None:
+        return
+    try:
+        edge = await users_repository.insert_follow(
+            session,
+            follower_user_id=follower.id,
+            following_user_id=target.id,
+        )
+    except IntegrityError:
+        await session.rollback()
+        # Concurrent duplicate insert is treated as success (idempotent POST).
+        return
+    await activity_events.upsert_event(
+        session,
+        actor_user_id=follower.id,
+        verb=activity_events.VERB_FOLLOWED,
+        object_type=activity_events.OBJECT_FOLLOW,
+        object_id=edge.id,
+        occurred_at=activity_events.utcnow(),
+        payload={'following_user_id': str(target.id)},
+    )
+    await session.commit()
+
+
+async def unfollow_user(
+    session: AsyncSession,
+    *,
+    follower_identity_id: uuid.UUID,
+    target_username: str,
+) -> None:
+    """Remove a follow edge. Idempotent when the edge is already absent."""
+    follower = await users_repository.get_user_by_identity_id(
+        session,
+        follower_identity_id,
+    )
+    if follower is None:
+        raise ProfileNotFoundError('profile not found')
+    target = await _live_user_by_username(session, target_username)
+    edge = await users_repository.get_follow(
+        session,
+        follower_user_id=follower.id,
+        following_user_id=target.id,
+    )
+    if edge is not None:
+        await activity_events.delete_event(
+            session,
+            object_type=activity_events.OBJECT_FOLLOW,
+            object_id=edge.id,
+        )
+    await users_repository.delete_follow(
+        session,
+        follower_user_id=follower.id,
+        following_user_id=target.id,
+    )
+    await session.commit()
+
+
+async def is_following(
+    session: AsyncSession,
+    *,
+    viewer_identity_id: uuid.UUID,
+    target_user_id: uuid.UUID,
+) -> bool:
+    """True when the viewer currently follows ``target_user_id``."""
+    viewer = await users_repository.get_user_by_identity_id(
+        session,
+        viewer_identity_id,
+    )
+    if viewer is None:
+        return False
+    edge = await users_repository.get_follow(
+        session,
+        follower_user_id=viewer.id,
+        following_user_id=target_user_id,
+    )
+    return edge is not None
+
+
+async def follow_counts(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+) -> tuple[int, int]:
+    """Return ``(followers, following)`` for a live user."""
+    followers = await users_repository.count_followers(session, user_id)
+    following = await users_repository.count_following(session, user_id)
+    return followers, following
+
+
+async def list_follow_people(
+    session: AsyncSession,
+    *,
+    username: str,
+    followers: bool,
+    after_id: uuid.UUID | None,
+    limit: int,
+) -> FollowPeoplePage:
+    """Return a newest-first window of live followers or following."""
+    target = await _live_user_by_username(session, username)
+    total = (
+        await users_repository.count_followers(session, target.id)
+        if followers
+        else await users_repository.count_following(session, target.id)
+    )
+    window = await users_repository.list_follow_people(
+        session,
+        user_id=target.id,
+        followers=followers,
+        after_id=after_id,
+        limit=limit + 1,
+    )
+    has_more = len(window) > limit
+    page = window[:limit]
+    items = [
+        FollowPerson(
+            id=edge.id,
+            username=person.username or '',
+            display_name=person.display_name,
+            avatar_url=person.avatar_url,
+        )
+        for edge, person in page
+        if person.username
+    ]
+    next_after_id = page[-1][0].id if has_more and page else None
+    return FollowPeoplePage(
+        items=items,
+        total=total,
+        next_after_id=next_after_id,
+    )
+
+
+async def purge_follows_for_user(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+) -> None:
+    """Delete follow edges for a closing account. Caller commits."""
+    await users_repository.purge_follows_for_user(session, user_id)
+
+
+async def list_profile_activity_events(
+    session: AsyncSession,
+    *,
+    username: str,
+    limit: int,
+    after_occurred_at: datetime | None,
+    after_id: uuid.UUID | None,
+    verbs: tuple[str, ...] | None = None,
+) -> list[ActivityEvent]:
+    """Return a newest-first raw window of one profile's public events."""
+    target = await _live_user_by_username(session, username)
+    return await activity_events.list_actor_events(
+        session,
+        actor_user_id=target.id,
+        limit=limit,
+        after_occurred_at=after_occurred_at,
+        after_id=after_id,
+        verbs=verbs,
+    )
+
+
+async def list_following_activity_events(
+    session: AsyncSession,
+    *,
+    viewer_identity_id: uuid.UUID,
+    limit: int,
+    after_occurred_at: datetime | None,
+    after_id: uuid.UUID | None,
+    verbs: tuple[str, ...] | None = None,
+) -> list[ActivityEvent]:
+    """Return followee raw events for the signed-in viewer, excluding self."""
+    viewer = await users_repository.get_user_by_identity_id(
+        session,
+        viewer_identity_id,
+    )
+    if viewer is None:
+        raise ProfileNotFoundError('profile not found')
+    return await activity_events.list_following_events(
+        session,
+        viewer_user_id=viewer.id,
+        limit=limit,
+        after_occurred_at=after_occurred_at,
+        after_id=after_id,
+        verbs=verbs,
     )

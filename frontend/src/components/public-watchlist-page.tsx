@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { LoadMoreSentinel } from '@/components/load-more-sentinel';
 import { PosterGridSkeleton } from '@/components/skeleton';
 import { TitlePosterLink } from '@/components/title-poster-link';
 import {
@@ -79,26 +80,26 @@ export function PublicWatchlistPage({ username }: { username: string }) {
     return (
       <div role="status" aria-busy="true">
         <span className="sr-only">Loading…</span>
-        <PosterGridSkeleton className="mt-6" />
+        <PosterGridSkeleton className="mt-0 pt-4" />
       </div>
     );
   }
 
   if (state.status === 'error') {
     return (
-      <p className="mt-6 text-[var(--color-danger)]" role="alert">
+      <p className="pt-4 text-[var(--color-danger)]" role="alert">
         {state.message}
       </p>
     );
   }
 
   if (state.items.length === 0) {
-    return <p className="mt-6 text-muted">No titles added to watchlist yet.</p>;
+    return <p className="pt-4 text-muted">No titles added to watchlist yet.</p>;
   }
 
   return (
-    <section className="mt-6 text-left">
-      <ul className="poster-grid">
+    <section className="text-left">
+      <ul className="poster-grid pt-4">
         {state.items.map((item) => (
           <li key={item.item_id} className="min-w-0">
             <TitlePosterLink
@@ -128,19 +129,13 @@ export function PublicWatchlistPage({ username }: { username: string }) {
           </li>
         ))}
       </ul>
-      {state.items.length < state.total ? (
-        <button
-          type="button"
-          className="btn btn-lg mt-8"
-          disabled={loadingMore}
-          aria-busy={loadingMore}
-          onClick={() => {
-            void handleLoadMore();
-          }}
-        >
-          {loadingMore ? 'Loading…' : 'Load more'}
-        </button>
-      ) : null}
+      <LoadMoreSentinel
+        hasMore={state.items.length < state.total}
+        loadingMore={loadingMore}
+        onLoadMore={() => {
+          void handleLoadMore();
+        }}
+      />
     </section>
   );
 }

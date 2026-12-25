@@ -111,7 +111,25 @@ class PublicProfileResponse(BaseModel):
     website_url: str | None = None
     links: list[ProfileLink] = Field(default_factory=list)
     is_owner: bool = False
+    is_following: bool | None = None
     counts: ProfileCounts = Field(default_factory=ProfileCounts)
+
+
+class FollowPersonItem(BaseModel):
+    """One live person in a followers / following list."""
+
+    id: uuid.UUID
+    username: str
+    display_name: str | None = None
+    avatar_url: str | None = None
+
+
+class FollowPeoplePageResponse(BaseModel):
+    """Keyset page of followers or following."""
+
+    items: list[FollowPersonItem]
+    total: int
+    next_after_id: uuid.UUID | None = None
 
 
 class ProfilePatchRequest(BaseModel):
@@ -246,3 +264,54 @@ class UserSuggestResponse(BaseModel):
     """Prefix matches for signed-in username suggest."""
 
     items: list[UserSuggestItem]
+
+
+class ActivityPerson(BaseModel):
+    """Compact person card on an activity event."""
+
+    id: uuid.UUID
+    username: str
+    display_name: str | None = None
+    avatar_url: str | None = None
+
+
+class ActivityContent(BaseModel):
+    """Compact title card on an activity event."""
+
+    type: Literal['movie', 'tv']
+    id: uuid.UUID
+    title: str
+    year: int | None = None
+    poster_url: str | None = None
+
+
+class ActivityListRef(BaseModel):
+    """Public list named on a listed card."""
+
+    id: uuid.UUID
+    title: str
+
+
+class ActivityEventItem(BaseModel):
+    """One hydrated public activity card."""
+
+    id: uuid.UUID
+    verb: str
+    occurred_at: datetime
+    actor: ActivityPerson
+    content: ActivityContent | None = None
+    list: ActivityListRef | None = None
+    target_user: ActivityPerson | None = None
+    review_owner: ActivityPerson | None = None
+    rating: float | None = None
+    watched_at: str | None = None
+    contains_spoilers: bool = False
+    review_entry_id: uuid.UUID | None = None
+
+
+class ActivityPageResponse(BaseModel):
+    """Keyset page of activity cards."""
+
+    items: list[ActivityEventItem]
+    next_after_occurred_at: datetime | None = None
+    next_after_id: uuid.UUID | None = None

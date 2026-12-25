@@ -29,7 +29,7 @@ Reserved auth cookie names (not set until P1): `__Host-ap_at`, `__Host-ap_rt` â€
 
 ## Design tokens
 
-CSS variables live in `src/styles/tokens.css`. Dark theme is default (`data-theme="dark"` on `<html>`); light tokens are defined for a future toggle.
+CSS variables live in `src/styles/tokens.css`. The UI is Night only (`data-theme="dark"` on `<html>`). Archived Paper specs: `docs/design/paper-theme-restore.md`.
 
 ## Tests & accessibility
 

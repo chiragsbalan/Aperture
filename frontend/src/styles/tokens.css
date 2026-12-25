@@ -9,8 +9,8 @@
  * Overflow fades: `useScrollFadeX` / `useScrollFadeY` in
  * `frontend/src/lib/scroll-fade.ts`.
  *
- * Identity: Paper light + Night dark. One geometric sans for display and body.
- * Dark is the default theme; light tokens apply under `[data-theme='light']`.
+ * Identity: Night only. One geometric sans for display and body.
+ * Paper light tokens are archived in `docs/design/paper-theme-restore.md`.
  */
 
 :root,
@@ -141,6 +141,12 @@
   --layout-shell-pad-y-at-sm: 6rem;
   --layout-shell-pad-top-at-sm: 7rem;
 
+  /* 1920×1080 is the authored baseline. Scale applies in landscape ≥1024px. */
+  --ui-baseline-width: 1920px;
+  --ui-baseline-height: 1080px;
+  --ui-scale: 1;
+  --ui-rail-min: 1024px;
+
   --radius-sm: 0;
   --radius-md: 2px;
   --radius-lg: 2px;
@@ -165,61 +171,23 @@
   --scroll-fade-size-y: calc(var(--scroll-fade-people-row) / 2);
 }
 
-[data-theme='light'] {
-  color-scheme: light;
-
-  /* Surfaces & text — Paper */
-  --color-bg: #f3eee6;
-  --color-bg-elevated: #ebe4d8;
-  --color-surface: var(--color-bg-elevated);
-  --color-fg: #1a1714;
-  --color-fg-muted: #6b645c;
-  --color-secondary: var(--color-fg-muted);
-
-  /* Brand accent — ink red */
-  --color-accent: #b42318;
-  --color-accent-soft: rgba(180, 35, 24, 0.12);
-  --color-accent-contrast: #f3eee6;
-  --color-primary: var(--color-accent);
-  --color-primary-soft: var(--color-accent-soft);
-  --color-primary-contrast: var(--color-accent-contrast);
-
-  --color-border: rgba(26, 23, 20, 0.16);
-  --color-focus: #8f1c14;
-  --color-danger: #b42318;
-  --color-ok: #4a6fa5;
-
-  --color-action-watchlist: #9a7a3a;
-  --color-action-favorites: #c45c6a;
-  --color-action-lists: #3d6f94;
-  --color-action-log: #2f8f45;
-  --color-action-vote: #6e6878;
-  --color-rating-orange: #c47a28;
-
-  --bg-glow-purple: transparent;
-  --bg-glow-blue: transparent;
-  --bg-glow-sheet: transparent;
-  --bg-vignette: rgba(26, 23, 20, 0.08);
-  --overlay-glow-purple: transparent;
-  --overlay-glow-blue: transparent;
-  --overlay-tint-purple: var(--color-accent);
-  --overlay-tint-soft: var(--color-accent-soft);
-  --overlay-header-glow-purple: var(--color-border);
-  --overlay-header-glow-blue: var(--color-border);
-  --overlay-surface-bg: var(--color-bg-elevated);
-  --overlay-backdrop: rgba(12, 11, 9, 0.78);
-  --overlay-shadow: 0 6px 16px rgba(26, 23, 20, 0.1);
-  --bg-glow-mosaic-purple: transparent;
-  --bg-glow-mosaic-blue: transparent;
-
-  --elev-1: none;
-  --elev-poster: 0 18px 40px rgba(26, 23, 20, 0.16);
-}
-
 @media (min-width: 1024px) {
   :root,
-  [data-theme='dark'],
-  [data-theme='light'] {
+  [data-theme='dark'] {
     --text-scale: 1.15;
+  }
+}
+
+@media (min-width: 1024px) and (orientation: landscape) {
+  :root,
+  [data-theme='dark'] {
+    --ui-scale: min(
+      100vw / var(--ui-baseline-width),
+      100vh / var(--ui-baseline-height)
+    );
+  }
+
+  html {
+    font-size: calc(16px * var(--ui-scale));
   }
 }
