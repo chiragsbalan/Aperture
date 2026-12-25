@@ -837,6 +837,37 @@ def curate_combined_credits(
     return known_for, filmography
 
 
+def unique_credit_titles(
+    combined: dict[str, Any] | None,
+) -> list[PersonTitleCard]:
+    """Return one card per movie/TV title from the full combined credit set."""
+    cast_rows: list[dict[str, Any]] = []
+    crew_rows: list[dict[str, Any]] = []
+    if isinstance(combined, dict):
+        raw_cast = combined.get('cast')
+        raw_crew = combined.get('crew')
+        if isinstance(raw_cast, list):
+            cast_rows = [r for r in raw_cast if isinstance(r, dict)]
+        if isinstance(raw_crew, list):
+            crew_rows = [r for r in raw_crew if isinstance(r, dict)]
+
+    out: list[PersonTitleCard] = []
+    seen: set[tuple[str, int]] = set()
+    for row, kind in (
+        *((row, 'crew') for row in crew_rows),
+        *((row, 'cast') for row in cast_rows),
+    ):
+        card = _parse_credit_row(row, credit_kind=kind)
+        if card is None:
+            continue
+        key = _title_key(card)
+        if key is None or key in seen:
+            continue
+        seen.add(key)
+        out.append(card)
+    return out
+
+
 def enrich_doc_from_tmdb_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Serialize a curated enrich section from a live TMDb person payload."""
     kfd = payload.get('known_for_department')
@@ -845,6 +876,7 @@ def enrich_doc_from_tmdb_payload(payload: dict[str, Any]) -> dict[str, Any]:
         payload.get('combined_credits'),
         known_for_department=known_for_department,
     )
+    credit_titles = unique_credit_titles(payload.get('combined_credits'))
     also_known_as = also_known_as_capped(payload.get('also_known_as'))
     socials = socials_from_external_ids(
         payload.get('external_ids')
@@ -870,6 +902,7 @@ def enrich_doc_from_tmdb_payload(payload: dict[str, Any]) -> dict[str, Any]:
         'socials': [s.model_dump(mode='json') for s in socials],
         'known_for': [c.model_dump(mode='json') for c in known_for],
         'filmography': [c.model_dump(mode='json') for c in filmography],
+        'credit_titles': [c.model_dump(mode='json') for c in credit_titles],
     }
 
 

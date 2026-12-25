@@ -23,6 +23,7 @@ from app.metadata.tmdb.client import (
     TmdbNotFoundError,
     TmdbUnavailableError,
 )
+from app.metadata.tmdb.dto import TmdbTvShow
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,16 @@ def _parse_date(value: str | None) -> date | None:
     if value is None or not value.strip():
         return None
     return date.fromisoformat(value.strip()[:10])
+
+
+def next_air_fields(
+    show: TmdbTvShow,
+) -> tuple[date | None, int | None, int | None]:
+    """Return lean next-episode stub fields, or nulls when TMDb omits them."""
+    nxt = show.next_episode_to_air
+    if nxt is None:
+        return None, None, None
+    return _parse_date(nxt.air_date), nxt.season_number, nxt.episode_number
 
 
 def _popularity(value: float | None) -> Decimal | None:
@@ -112,6 +123,7 @@ async def refresh_stub_from_tmdb(
         )
     else:
         show = await client.get_tv_for_stub_refresh(tmdb_id)
+        next_air_date, next_season_number, next_episode_number = next_air_fields(show)
         item = await metadata_repository.upsert_tv_show(
             session,
             source=SOURCE_TMDB,
@@ -127,6 +139,9 @@ async def refresh_stub_from_tmdb(
             status=show.status,
             number_of_seasons=show.number_of_seasons,
             number_of_episodes=show.number_of_episodes,
+            next_air_date=next_air_date,
+            next_season_number=next_season_number,
+            next_episode_number=next_episode_number,
             extras=lean_extras_for_persist(None),
         )
     item.refreshed_at = now

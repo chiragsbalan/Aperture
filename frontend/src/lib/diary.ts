@@ -31,6 +31,24 @@ export function formatDiaryDayLabel(isoDate: string): string {
   return String(day);
 }
 
+/** Compact `dd/mm/yy` from an ISO date string (`YYYY-MM-DD`). */
+export function formatDiaryShortDate(isoDate: string): string {
+  const year = isoDate.slice(2, 4);
+  const month = isoDate.slice(5, 7);
+  const day = isoDate.slice(8, 10);
+  if (
+    year.length !== 2 ||
+    month.length !== 2 ||
+    day.length !== 2 ||
+    !Number.isFinite(Number(year)) ||
+    !Number.isFinite(Number(month)) ||
+    !Number.isFinite(Number(day))
+  ) {
+    return isoDate;
+  }
+  return `${day}/${month}/${year}`;
+}
+
 /**
  * Group diary entries by calendar month, preserving input order
  * (API returns newest-first).

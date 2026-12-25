@@ -17,6 +17,7 @@ export function SharedTitlePoster({
   sizes,
   aspectClassName,
   className,
+  emptyLabel,
 }: {
   contentId?: string | null;
   url: string | null;
@@ -25,6 +26,7 @@ export function SharedTitlePoster({
   sizes?: string;
   aspectClassName?: string;
   className?: string;
+  emptyLabel?: string;
 }) {
   const poster = (
     <CatalogPoster
@@ -34,6 +36,7 @@ export function SharedTitlePoster({
       sizes={sizes}
       aspectClassName={aspectClassName}
       className={className}
+      emptyLabel={emptyLabel}
     />
   );
 

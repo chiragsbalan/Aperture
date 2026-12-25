@@ -115,10 +115,13 @@ export function CustomListsPage() {
         ) : (
           <ul className="mt-10 space-y-4">
             {state.lists.map((list) => (
-              <li key={list.id}>
+              <li
+                key={list.id}
+                className="border-b border-[var(--color-border)] transition hover:border-foreground last:border-b-0 last:hover:border-b-0"
+              >
                 <Link
                   href={listDetailHref(list.id, '/library/lists')}
-                  className="block border-b border-[var(--color-border)] pb-4 transition hover:border-foreground"
+                  className="block pb-4 transition hover:border-foreground"
                 >
                   <ListTitleWithVisibility
                     className="font-medium text-foreground"

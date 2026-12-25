@@ -17,7 +17,8 @@ interface DiaryEntryCardProps {
 }
 
 /**
- * Diary watch: poster with review + date to the right, optional stars below.
+ * Diary watch: poster with date and optional stars on the first line, then a
+ * clamped review.
  */
 export function DiaryEntryCard({
   entry,
@@ -34,22 +35,25 @@ export function DiaryEntryCard({
 
   const meta = (
     <>
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        {hasNote ? (
-          <p className="min-w-0 text-sm text-foreground">{entry.note}</p>
-        ) : (
-          <p className="min-w-0 text-sm text-muted">{entry.content.title}</p>
-        )}
-        <time
-          dateTime={entry.watched_at}
-          className="shrink-0 text-xs text-muted"
-        >
+      <div className="flex items-center gap-2">
+        <time dateTime={entry.watched_at} className="block text-xs text-muted">
           {dayLabel}
         </time>
+        {entry.rating != null ? (
+          <div className="diary-entry-card-stars shrink-0">
+            <StarRating rating={entry.rating} />
+          </div>
+        ) : null}
       </div>
-      <div className="mt-1.5">
-        <StarRating rating={entry.rating} />
-      </div>
+      {hasNote ? (
+        <p className="diary-entry-card-review mt-1 text-sm text-foreground">
+          {entry.note}
+        </p>
+      ) : (
+        <p className="diary-entry-card-review mt-1 text-sm text-muted">
+          {entry.content.title}
+        </p>
+      )}
     </>
   );
 
@@ -59,7 +63,7 @@ export function DiaryEntryCard({
         .filter(Boolean)
         .join(' ')}
     >
-      <div className="flex gap-3">
+      <div className="diary-entry-card-body">
         <TitlePosterLink
           href={hrefForLibraryContent(entry.content)}
           contentId={entry.content.id}
@@ -72,7 +76,7 @@ export function DiaryEntryCard({
         {interactive ? (
           <button
             type="button"
-            className="min-w-0 flex-1 rounded-[var(--radius-sm)] text-left outline-none transition hover:bg-[var(--color-fg)]/[0.03] focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
+            className="diary-entry-card-meta rounded-[var(--radius-sm)] text-left outline-none transition hover:bg-[var(--color-fg)]/[0.03] focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
             onClick={() => {
               onOpen(entry);
             }}
@@ -81,7 +85,7 @@ export function DiaryEntryCard({
             {meta}
           </button>
         ) : (
-          <div className="min-w-0 flex-1">{meta}</div>
+          <div className="diary-entry-card-meta">{meta}</div>
         )}
       </div>
     </li>

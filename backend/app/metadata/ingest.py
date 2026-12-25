@@ -22,6 +22,7 @@ from app.metadata.cache_keys import (
     tv_enrichment_key,
 )
 from app.metadata.models import ContentItem
+from app.metadata.stub_refresh import next_air_fields
 from app.metadata.tmdb.client import TmdbClient
 from app.metadata.tmdb.dto import (
     TmdbCredits,
@@ -303,6 +304,7 @@ async def upsert_tv_payload(
             update={'credits': _trim_credits_for_resolve(show.credits)},
         )
     people = await _ensure_credit_people(session, source=source, movie_or_tv=show)
+    next_air_date, next_season_number, next_episode_number = next_air_fields(show)
     item = await metadata_repository.upsert_tv_show(
         session,
         source=source,
@@ -318,6 +320,9 @@ async def upsert_tv_payload(
         status=show.status,
         number_of_seasons=show.number_of_seasons,
         number_of_episodes=show.number_of_episodes,
+        next_air_date=next_air_date,
+        next_season_number=next_season_number,
+        next_episode_number=next_episode_number,
         extras=extras,
     )
     await _upsert_title_credits(

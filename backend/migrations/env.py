@@ -20,6 +20,7 @@ from app.core.db_ssl import asyncpg_connect_args
 from app.library import models as _library_models  # noqa: F401
 from app.lists import models as _lists_models  # noqa: F401
 from app.metadata import models as _metadata_models  # noqa: F401
+from app.upcoming import models as _upcoming_models  # noqa: F401
 from app.users import models as _users_models  # noqa: F401
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection

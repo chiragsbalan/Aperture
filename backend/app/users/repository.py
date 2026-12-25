@@ -65,9 +65,14 @@ async def get_user_by_username(
 async def get_user_by_id(
     session: AsyncSession,
     user_id: uuid.UUID,
+    *,
+    for_update: bool = False,
 ) -> User | None:
     """Return a user by primary key (includes soft-deleted rows)."""
-    result = await session.execute(select(User).where(User.id == user_id))
+    stmt = select(User).where(User.id == user_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    result = await session.execute(stmt)
     return result.scalar_one_or_none()
 
 

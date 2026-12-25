@@ -14,6 +14,7 @@ import type {
   WatchEntriesPage,
   WatchEntry,
 } from '@/lib/library';
+import type { UpcomingItem, UpcomingRail } from '@/lib/upcoming';
 import {
   applyTrustedClientIpHeaders,
   clientIpFromForwardedFor,
@@ -22,6 +23,7 @@ import {
 export const HOME_WATCHLIST_LIMIT = 24;
 export const HOME_DIARY_LIMIT = 8;
 export const HOME_FRIENDS_WATCHING_LIMIT = 6;
+export const HOME_UPCOMING_LIMIT = 12;
 /** Over-fetch so hydrate drops still leave a full rail of six. */
 export const HOME_FRIENDS_WATCHING_FETCH_LIMIT = 18;
 
@@ -38,18 +40,24 @@ export interface HomeSideShelves {
   watchlist: LibraryContentSummary[];
   diary: WatchEntry[];
   friendsWatching: ActivityEvent[];
+  upcoming: UpcomingItem[];
   watchlistFailed: boolean;
   diaryFailed: boolean;
   friendsWatchingFailed: boolean;
+  upcomingFailed: boolean;
+  upcomingDegraded: boolean;
 }
 
 const FAILED_SHELVES: HomeSideShelves = {
   watchlist: [],
   diary: [],
   friendsWatching: [],
+  upcoming: [],
   watchlistFailed: true,
   diaryFailed: true,
   friendsWatchingFailed: true,
+  upcomingFailed: true,
+  upcomingDegraded: false,
 };
 
 async function libraryUpstreamHeaders(access: string): Promise<Headers> {
@@ -100,7 +108,7 @@ export async function fetchHomeSideShelves(): Promise<HomeSideShelves> {
     return FAILED_SHELVES;
   }
 
-  const [watchlist, diary, friendsWatching] = await Promise.all([
+  const [watchlist, diary, friendsWatching, upcoming] = await Promise.all([
     fetchLibraryJson<SystemListResponse>(
       `/api/v1/me/watchlist?page=1&limit=${HOME_WATCHLIST_LIMIT}`,
       access,
@@ -113,6 +121,10 @@ export async function fetchHomeSideShelves(): Promise<HomeSideShelves> {
       `/api/v1/users/me/following/activity?limit=${HOME_FRIENDS_WATCHING_FETCH_LIMIT}&verb=watched&verb=rated&verb=reviewed`,
       access,
     ),
+    fetchLibraryJson<UpcomingRail>(
+      `/api/v1/me/upcoming/rail?limit=${HOME_UPCOMING_LIMIT}`,
+      access,
+    ),
   ]);
 
   return {
@@ -123,8 +135,11 @@ export async function fetchHomeSideShelves(): Promise<HomeSideShelves> {
     friendsWatching: (friendsWatching?.items ?? [])
       .filter(isHomeFriendLog)
       .slice(0, HOME_FRIENDS_WATCHING_LIMIT),
+    upcoming: (upcoming?.items ?? []).slice(0, HOME_UPCOMING_LIMIT),
     watchlistFailed: watchlist == null,
     diaryFailed: diary == null,
     friendsWatchingFailed: friendsWatching == null,
+    upcomingFailed: upcoming == null,
+    upcomingDegraded: upcoming?.degraded === true,
   };
 }

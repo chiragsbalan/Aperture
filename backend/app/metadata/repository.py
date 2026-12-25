@@ -473,6 +473,9 @@ async def upsert_tv_show(
     status: str | None = None,
     number_of_seasons: int | None = None,
     number_of_episodes: int | None = None,
+    next_air_date: date | None = None,
+    next_season_number: int | None = None,
+    next_episode_number: int | None = None,
     extras: dict[str, Any] | None = None,
 ) -> ContentItem:
     """Create or update a TV show + content_item by provider id.
@@ -508,6 +511,9 @@ async def upsert_tv_show(
         item.tv_show.status = status
         item.tv_show.number_of_seasons = number_of_seasons
         item.tv_show.number_of_episodes = number_of_episodes
+        item.tv_show.next_air_date = next_air_date
+        item.tv_show.next_season_number = next_season_number
+        item.tv_show.next_episode_number = next_episode_number
         await session.flush()
         return item
 
@@ -533,6 +539,9 @@ async def upsert_tv_show(
             status=status,
             number_of_seasons=number_of_seasons,
             number_of_episodes=number_of_episodes,
+            next_air_date=next_air_date,
+            next_season_number=next_season_number,
+            next_episode_number=next_episode_number,
         )
     )
     session.add(

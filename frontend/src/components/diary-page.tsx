@@ -191,7 +191,7 @@ export function DiaryPage() {
               <section
                 key={group.key}
                 aria-labelledby={`library-diary-${group.key}`}
-                className="diary-month-section border-b border-[var(--color-border)] pb-10"
+                className="diary-month-section border-b border-[var(--color-border)] pb-10 last:border-b-0"
               >
                 <h2
                   id={`library-diary-${group.key}`}

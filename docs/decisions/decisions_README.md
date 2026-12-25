@@ -52,6 +52,7 @@ ADR-0019-watch-log-as-review.md
 ADR-0020-review-comments.md
 ADR-0021-follows.md
 ADR-0022-activity-feed.md
+ADR-0023-catalog-upcoming-tracking.md
 ```
 
 Zero-padded four-digit ids match PLAN.md. Accepted ADRs:
@@ -79,6 +80,7 @@ Zero-padded four-digit ids match PLAN.md. Accepted ADRs:
 | [ADR-0020](ADR-0020-review-comments.md) | Review comments: two-level threads, mentions, keyset windows of 10 (P4.3) |
 | [ADR-0021](ADR-0021-follows.md) | Follows graph: public network, live counters, Follow button (P4.4) |
 | [ADR-0022](ADR-0022-activity-feed.md) | Activity feed: profile timeline + following feed (P4.5) |
+| [ADR-0023](ADR-0023-catalog-upcoming-tracking.md) | Private catalog tracking, TV next-air stubs, Upcoming calendar |
 
 Reserved / not yet written: **ADR-0007** — OpenSearch hosting (due at P5 exit per PLAN).
 ## Template

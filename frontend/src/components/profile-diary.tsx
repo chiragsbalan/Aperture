@@ -240,7 +240,7 @@ export function ProfileDiary({ username }: ProfileDiaryProps) {
               <section
                 key={group.key}
                 aria-labelledby={`diary-${group.key}`}
-                className="diary-month-section border-b border-[var(--color-border)] pt-4 pb-10"
+                className="diary-month-section border-b border-[var(--color-border)] pt-4 pb-10 last:border-b-0"
               >
                 <h2
                   id={`diary-${group.key}`}

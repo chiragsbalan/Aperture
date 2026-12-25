@@ -25,7 +25,9 @@ function StarIcon({
 }) {
   return (
     <svg
-      className={className}
+      className={[className, fill === 0 ? 'star-rating-empty' : '']
+        .filter(Boolean)
+        .join(' ')}
       width="1em"
       height="1em"
       viewBox="0 0 24 24"
@@ -80,7 +82,14 @@ export function ratingFromClientX(
 }
 
 /** Read-only accent-coloured filled stars (hidden when rating is null). */
-export function StarRating({ rating }: { rating: number | null | undefined }) {
+export function StarRating({
+  rating,
+  size = 'md',
+}: {
+  rating: number | null | undefined;
+  /** `lg` is the diary sheet mark; cards and rails stay `md`. */
+  size?: 'md' | 'lg';
+}) {
   const baseId = useId();
   if (rating == null) {
     return null;
@@ -95,7 +104,7 @@ export function StarRating({ rating }: { rating: number | null | undefined }) {
           key={star}
           clipId={`${baseId}-${star}`}
           fill={fillForStar(rating, star)}
-          className="text-base"
+          className={size === 'lg' ? 'text-lg' : 'text-base'}
         />
       ))}
     </div>

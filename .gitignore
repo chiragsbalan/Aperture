@@ -5,6 +5,7 @@ PLAN.md
 CONTRIBUTING.md
 FUTURE.md
 architecture-update.md
+HOSTING.md
 
 # Optional agent skill installs (local / npx skills)
 .agents/
