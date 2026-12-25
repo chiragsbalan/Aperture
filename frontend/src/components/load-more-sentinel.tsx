@@ -131,11 +131,7 @@ export function LoadMoreSentinel({
       className={className}
       aria-busy={loadingMore || undefined}
     >
-      {loadingMore ? (
-        <LoadingEllipsis />
-      ) : (
-        <div className="h-8" aria-hidden />
-      )}
+      {loadingMore ? <LoadingEllipsis /> : <div className="h-8" aria-hidden />}
     </div>
   );
 }

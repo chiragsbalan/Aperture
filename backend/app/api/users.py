@@ -30,6 +30,7 @@ from app.lists.schemas import (
 from app.users import activity as activity_events
 from app.users import avatars as avatars_service
 from app.users import service as users_service
+from app.users.models import ActivityEvent
 from app.users.rate_limit import (
     enforce_avatar_write_rate_limit,
     enforce_follow_write_rate_limit,
@@ -216,7 +217,7 @@ async def list_my_following_activity(
         after_at: datetime | None,
         after_event_id: uuid.UUID | None,
         batch_limit: int,
-    ):
+    ) -> list[ActivityEvent]:
         try:
             return await users_service.list_following_activity_events(
                 session,
@@ -877,7 +878,7 @@ async def list_profile_activity(
         after_at: datetime | None,
         after_event_id: uuid.UUID | None,
         batch_limit: int,
-    ):
+    ) -> list[ActivityEvent]:
         try:
             return await users_service.list_profile_activity_events(
                 session,

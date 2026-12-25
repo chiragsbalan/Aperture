@@ -89,11 +89,7 @@ async def hydrate_activity_feed(
     rounds = 0
     raw_exhausted = False
 
-    while (
-        len(keepers) < limit
-        and rounds < MAX_ROUNDS
-        and raw_seen < raw_budget
-    ):
+    while len(keepers) < limit and rounds < MAX_ROUNDS and raw_seen < raw_budget:
         rounds += 1
         batch_limit = min(limit, raw_budget - raw_seen)
         if batch_limit <= 0:

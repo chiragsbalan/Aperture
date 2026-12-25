@@ -417,9 +417,7 @@ def test_commented_card_omits_body_text(
 
     guest = api_client.get(f'/api/v1/users/{fan}/activity')
     assert guest.status_code == 200, guest.text
-    commented = [
-        item for item in guest.json()['items'] if item['verb'] == 'commented'
-    ]
+    commented = [item for item in guest.json()['items'] if item['verb'] == 'commented']
     assert len(commented) == 1
     card = commented[0]
     assert 'comment_excerpt' not in card
@@ -479,9 +477,7 @@ def test_soft_delete_actor_purges_activity(
         headers=_auth(token_viewer),
     )
     assert before.status_code == 200, before.text
-    assert actor in {
-        item['actor']['username'] for item in before.json()['items']
-    }
+    assert actor in {item['actor']['username'] for item in before.json()['items']}
 
     _soft_delete_username(actor)
     assert api_client.get(f'/api/v1/users/{actor}/activity').status_code == 404
@@ -490,9 +486,7 @@ def test_soft_delete_actor_purges_activity(
         headers=_auth(token_viewer),
     )
     assert after.status_code == 200, after.text
-    assert actor not in {
-        item['actor']['username'] for item in after.json()['items']
-    }
+    assert actor not in {item['actor']['username'] for item in after.json()['items']}
     assert after.json()['items'] == []
 
 
@@ -537,7 +531,9 @@ def test_hydrate_top_up_fills_page_and_cursor(
     assert body['next_after_occurred_at'] is not None
     assert body['next_after_id'] is not None
     first_ids = {item['id'] for item in body['items']}
-    assert all(item['verb'] in {'rated', 'watched', 'reviewed'} for item in body['items'])
+    assert all(
+        item['verb'] in {'rated', 'watched', 'reviewed'} for item in body['items']
+    )
 
     page2 = api_client.get(
         f'/api/v1/users/{username}/activity',

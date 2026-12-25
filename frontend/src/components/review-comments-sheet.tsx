@@ -85,12 +85,12 @@ function CommentWindowSentinel({
   }
 
   return (
-    <div ref={sentinelRef} className="py-2" aria-busy={loadingMore || undefined}>
-      {loadingMore ? (
-        <LoadingEllipsis />
-      ) : (
-        <div className="h-8" aria-hidden />
-      )}
+    <div
+      ref={sentinelRef}
+      className="py-2"
+      aria-busy={loadingMore || undefined}
+    >
+      {loadingMore ? <LoadingEllipsis /> : <div className="h-8" aria-hidden />}
     </div>
   );
 }
