@@ -5,6 +5,7 @@ import {
   HomeComingSoonShelf,
   HomeDiaryShelf,
   HomeSideShelf,
+  HomeUpcomingShelf,
 } from '@/components/home-side-shelf';
 import type { FeaturedMovieBlurb, TopMovie } from '@/lib/catalog';
 import { HOME_CATALOG_RAIL_HEADINGS } from '@/lib/home-shell';
@@ -108,7 +109,10 @@ export function HomeCatalogRails({
       {body}
       <div className="home-side-rail home-side-rail-right">
         <HomeDiaryShelf entries={shelves.diary} failed={shelves.diaryFailed} />
-        <HomeComingSoonShelf label="Upcoming releases" />
+        <HomeUpcomingShelf
+          items={shelves.upcoming}
+          failed={shelves.upcomingFailed}
+        />
       </div>
     </div>
   );

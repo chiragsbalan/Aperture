@@ -26,6 +26,7 @@ export function TitleNavPoster({
   sizes,
   children,
   priority = false,
+  emptyLabel,
 }: {
   /** Catalog UUID when known (warm path / library / search). */
   contentId?: string | null;
@@ -40,6 +41,7 @@ export function TitleNavPoster({
   sizes?: string;
   children?: ReactNode;
   priority?: boolean;
+  emptyLabel?: string;
 }) {
   const resolvedContentId =
     contentId != null && contentId !== '' ? String(contentId) : null;
@@ -60,6 +62,7 @@ export function TitleNavPoster({
         posterFrameClassName={posterFrameClassName}
         sizes={sizes}
         priority={priority}
+        emptyLabel={emptyLabel}
       >
         {children}
       </TitlePosterLink>
@@ -79,6 +82,8 @@ export function TitleNavPoster({
         posterUrl={posterUrl}
         posterAlt={posterAlt}
         posterSizes={sizes}
+        posterFrameClassName={posterFrameClassName}
+        emptyLabel={emptyLabel}
       >
         {children}
       </TmdbResolveLink>

@@ -11,6 +11,7 @@ from app.api.catalog import router as catalog_router
 from app.api.health import router as health_router
 from app.api.library import router as library_router
 from app.api.lists import router as lists_router
+from app.api.upcoming import router as upcoming_router
 from app.api.users import router as users_router
 from app.auth.api import router as auth_router
 from app.core.cache import init_cache, shutdown_cache
@@ -87,6 +88,7 @@ def create_app() -> FastAPI:
     api_v1.include_router(users_router)
     api_v1.include_router(lists_router)
     api_v1.include_router(library_router)
+    api_v1.include_router(upcoming_router)
     # Auth-aware catalog rails (top movies/TV) before metadata so path matches
     # stay on the API-layer handlers that may import Auth.
     api_v1.include_router(catalog_router)

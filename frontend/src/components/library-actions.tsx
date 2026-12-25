@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import { useAuth } from '@/components/auth-provider';
+import { CatalogTrackButton } from '@/components/catalog-track-button';
 import { localTodayIsoDate } from '@/lib/iso_date';
 import {
   addCustomListItem,
@@ -693,6 +694,12 @@ export function LibraryActions({
         >
           <LoggedIcon filled={watchLogged} />
         </ActionIconButton>
+        <CatalogTrackButton
+          type={libraryType}
+          id={contentId}
+          compact
+          onError={setError}
+        />
       </div>
       {diaryMessage ? (
         <p className="text-sm text-muted" role="status">

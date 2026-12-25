@@ -41,6 +41,8 @@ export function TmdbResolveLink({
   posterUrl,
   posterAlt,
   posterSizes,
+  posterFrameClassName,
+  emptyLabel,
   children,
 }: {
   href: string;
@@ -51,6 +53,9 @@ export function TmdbResolveLink({
   posterUrl: string | null;
   posterAlt: string;
   posterSizes?: string;
+  /** Optional wrapper around the poster (e.g. fixed thumb size in rows). */
+  posterFrameClassName?: string;
+  emptyLabel?: string;
   children?: ReactNode;
 }) {
   const router = useRouter();
@@ -140,12 +145,25 @@ export function TmdbResolveLink({
       }}
       onClick={onClick}
     >
-      <SharedTitlePoster
-        contentId={contentId}
-        url={posterUrl}
-        alt={posterAlt}
-        sizes={posterSizes}
-      />
+      {posterFrameClassName != null ? (
+        <div className={posterFrameClassName}>
+          <SharedTitlePoster
+            contentId={contentId}
+            url={posterUrl}
+            alt={posterAlt}
+            sizes={posterSizes}
+            emptyLabel={emptyLabel}
+          />
+        </div>
+      ) : (
+        <SharedTitlePoster
+          contentId={contentId}
+          url={posterUrl}
+          alt={posterAlt}
+          sizes={posterSizes}
+          emptyLabel={emptyLabel}
+        />
+      )}
       {children}
     </Link>
   );

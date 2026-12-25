@@ -6,7 +6,8 @@ import { formatDiaryDayLabel } from '@/lib/diary';
 import { hrefForLibraryContent, type WatchEntry } from '@/lib/library';
 
 /**
- * Shared diary log layout: poster left, review + day date + stars right.
+ * Diary sheet layout: poster with date, stars, and title, then the full
+ * review underneath the poster.
  */
 export function DiaryEntryLayout({ entry }: { entry: WatchEntry }) {
   const dayLabel = formatDiaryDayLabel(entry.watched_at);
@@ -17,7 +18,7 @@ export function DiaryEntryLayout({ entry }: { entry: WatchEntry }) {
       : entry.content.title;
 
   return (
-    <div className="flex gap-3">
+    <div>
       <TitlePosterLink
         href={hrefForLibraryContent(entry.content)}
         contentId={entry.content.id}
@@ -25,33 +26,37 @@ export function DiaryEntryLayout({ entry }: { entry: WatchEntry }) {
         posterAlt={`${entry.content.title} poster`}
         ariaLabel={titleLabel}
         sizes="80px"
-        className="block w-16 shrink-0 overflow-hidden transition hover:opacity-90 sm:w-20"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-foreground">
-          {entry.content.title}
-          {entry.content.year != null ? (
-            <span className="font-normal text-muted">
-              {' '}
-              ({entry.content.year})
-            </span>
-          ) : null}
-        </p>
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          {hasNote ? (
-            <p className="min-w-0 text-sm text-foreground">{entry.note}</p>
-          ) : null}
-          <time
-            dateTime={entry.watched_at}
-            className="shrink-0 text-xs text-muted"
-          >
-            {dayLabel}
-          </time>
+        className="flex gap-3 transition hover:opacity-90"
+        posterFrameClassName="block w-16 shrink-0 overflow-hidden sm:w-20"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <time
+              dateTime={entry.watched_at}
+              className="block text-xs text-muted"
+            >
+              {dayLabel}
+            </time>
+            {entry.rating != null ? (
+              <div className="shrink-0">
+                <StarRating rating={entry.rating} size="lg" />
+              </div>
+            ) : null}
+          </div>
+          <p className="mt-1 text-sm font-medium text-foreground">
+            {entry.content.title}
+            {entry.content.year != null ? (
+              <span className="font-normal text-muted">
+                {' '}
+                ({entry.content.year})
+              </span>
+            ) : null}
+          </p>
         </div>
-        <div className="mt-1.5">
-          <StarRating rating={entry.rating} />
-        </div>
-      </div>
+      </TitlePosterLink>
+      {hasNote ? (
+        <p className="mt-3 text-sm text-foreground">{entry.note}</p>
+      ) : null}
     </div>
   );
 }

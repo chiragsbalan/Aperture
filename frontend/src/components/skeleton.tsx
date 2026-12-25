@@ -156,6 +156,7 @@ export function HomeRailsSkeleton({
                 </div>
                 <div className="home-side-diary-meta space-y-1.5">
                   <SkeletonBlock className="h-3 w-[85%] rounded-sm" />
+                  <SkeletonBlock className="h-3 w-14 rounded-sm" />
                   <SkeletonBlock className="h-3 w-1/2 rounded-sm" />
                 </div>
               </li>
@@ -333,7 +334,7 @@ export function ListRowsSkeleton({
 } = {}) {
   return (
     <ul
-      className={`space-y-0 divide-y divide-[var(--color-border)] border-b border-t border-[var(--color-border)] ${className}`.trim()}
+      className={`space-y-0 divide-y divide-[var(--color-border)] ${className}`.trim()}
       aria-hidden
     >
       {Array.from({ length: rows }, (_, index) => (

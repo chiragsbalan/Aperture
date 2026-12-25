@@ -130,6 +130,9 @@ class TvShow(TimestampMixin, Base):
     status: Mapped[str | None] = mapped_column(String(64), nullable=True)
     number_of_seasons: Mapped[int | None] = mapped_column(Integer, nullable=True)
     number_of_episodes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    next_air_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    next_season_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    next_episode_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (
         CheckConstraint("content_type = 'tv_show'", name='content_type_tv_show'),

@@ -5,8 +5,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { StarRating } from '@/components/star-rating';
 import { TitleNavPoster } from '@/components/title-nav-poster';
-import { formatDiaryDayLabel } from '@/lib/diary';
+import { UpcomingItemLink } from '@/components/upcoming-item-link';
+import { formatDiaryShortDate } from '@/lib/diary';
 import type { LibraryContentSummary, WatchEntry } from '@/lib/library';
+import { formatUpcomingShortDate, type UpcomingItem } from '@/lib/upcoming';
 
 interface HomeSideShelfProps {
   label: string;
@@ -18,9 +20,29 @@ interface HomeSideShelfProps {
 /** Old fade began at 86% of the half-screen shelf height. */
 const FADE_START_RATIO = 0.86;
 
+function isBottomRailShelf(shelf: HTMLElement): boolean {
+  const rail = shelf.closest('.home-side-rail');
+  if (rail == null) {
+    return false;
+  }
+  const shelves = rail.querySelectorAll('.home-side-shelf');
+  return shelves.length > 1 && shelves[shelves.length - 1] === shelf;
+}
+
 function halfScreenBudget(shelf: HTMLElement): number {
-  const shelfDocTop = shelf.getBoundingClientRect().top + window.scrollY;
-  return Math.max(0, window.innerHeight / 2 - shelfDocTop);
+  const rect = shelf.getBoundingClientRect();
+  const half = window.innerHeight / 2;
+  if (isBottomRailShelf(shelf)) {
+    const rail = shelf.closest('.home-side-rail');
+    const topShelf = rail?.querySelector<HTMLElement>('.home-side-shelf');
+    const shared =
+      topShelf != null && topShelf !== shelf
+        ? halfScreenBudget(topShelf)
+        : half;
+    return Math.max(0, Math.min(shared, window.innerHeight - rect.top));
+  }
+  const shelfDocTop = rect.top + window.scrollY;
+  return Math.max(0, half - shelfDocTop);
 }
 
 function measureRows(
@@ -43,6 +65,18 @@ function measureRows(
   return rows;
 }
 
+function seeMoreReserve(shelf: HTMLElement): number {
+  const more = shelf.querySelector<HTMLElement>('.home-side-shelf-more');
+  if (more == null) {
+    return 0;
+  }
+  const style = getComputedStyle(more);
+  return (
+    more.getBoundingClientRect().height +
+    (Number.parseFloat(style.marginTop) || 0)
+  );
+}
+
 function visibleCountThroughFadeRow(
   shelf: HTMLElement,
   itemSelector: string,
@@ -52,15 +86,22 @@ function visibleCountThroughFadeRow(
     return 0;
   }
   const shelfTop = shelf.getBoundingClientRect().top;
-  const fadeStart = shelfTop + halfScreenBudget(shelf) * FADE_START_RATIO;
-  let cutoff = rows[0];
-  for (const row of rows) {
-    cutoff = row;
+  const budget = halfScreenBudget(shelf);
+  const fadeStart = shelfTop + budget * FADE_START_RATIO;
+  let cutoffIndex = 0;
+  for (let index = 0; index < rows.length; index += 1) {
+    cutoffIndex = index;
+    const row = rows[index];
     if (row.bottom > fadeStart || row.top >= fadeStart) {
       break;
     }
   }
-  return cutoff.endIndex + 1;
+  const limit =
+    Math.min(shelfTop + budget, window.innerHeight) - seeMoreReserve(shelf);
+  while (cutoffIndex > 0 && rows[cutoffIndex].bottom > limit) {
+    cutoffIndex -= 1;
+  }
+  return rows[cutoffIndex].endIndex + 1;
 }
 
 function useShelfVisibleCount(itemSelector: string, itemCount: number) {
@@ -175,7 +216,7 @@ export function HomeSideShelf({
 }
 
 /**
- * Signed-in home diary gutter: compact poster, title, day, and stars.
+ * Signed-in home diary gutter: compact poster, title, `dd/mm/yy` date, and stars.
  * Review text stays on the diary page. Hidden with the other side shelf
  * below iPad mini landscape. Shows complete rows through the entry where
  * the old half-screen fade began, then a See more link.
@@ -208,7 +249,7 @@ export function HomeDiaryShelf({
         <>
           <ul className="home-side-diary-list" inert={measuring}>
             {entries.map((entry, index) => {
-              const dayLabel = formatDiaryDayLabel(entry.watched_at);
+              const dateLabel = formatDiaryShortDate(entry.watched_at);
               const titleLabel =
                 entry.content.year != null
                   ? `${entry.content.title} (${entry.content.year})`
@@ -231,10 +272,10 @@ export function HomeDiaryShelf({
                     posterAlt=""
                     ariaLabel={titleLabel}
                     sizes="72px"
-                    className="home-side-diary-art transition hover:opacity-90"
-                  />
-                  <div className="home-side-diary-meta">
-                    <div className="home-side-diary-line">
+                    className="home-side-diary-link transition hover:opacity-90"
+                    posterFrameClassName="home-side-diary-art"
+                  >
+                    <div className="home-side-diary-meta">
                       <p className="home-side-diary-copy text-muted">
                         {entry.content.title}
                       </p>
@@ -242,13 +283,13 @@ export function HomeDiaryShelf({
                         dateTime={entry.watched_at}
                         className="home-side-diary-day"
                       >
-                        {dayLabel}
+                        {dateLabel}
                       </time>
+                      <div className="home-side-diary-stars">
+                        <StarRating rating={entry.rating} />
+                      </div>
                     </div>
-                    <div className="home-side-diary-stars">
-                      <StarRating rating={entry.rating} />
-                    </div>
-                  </div>
+                  </TitleNavPoster>
                 </li>
               );
             })}
@@ -257,6 +298,96 @@ export function HomeDiaryShelf({
         </>
       ) : (
         <p className="home-side-shelf-empty">Nothing logged yet.</p>
+      )}
+    </aside>
+  );
+}
+
+/**
+ * Signed-in home Upcoming gutter: compact poster, title, and short date.
+ * Dated tracked titles only. Hidden with the other side shelves below
+ * iPad mini landscape.
+ */
+export function HomeUpcomingShelf({
+  items,
+  failed = false,
+}: {
+  items: UpcomingItem[];
+  failed?: boolean;
+}) {
+  const { shelfRef, visibleCount } = useShelfVisibleCount(
+    '.home-side-diary-row',
+    items.length,
+  );
+  const measuring = visibleCount == null;
+  return (
+    <aside
+      ref={shelfRef}
+      className="home-side-shelf home-side-shelf-diary"
+      aria-label="Upcoming releases"
+      data-ready={measuring ? undefined : 'true'}
+    >
+      <Link href="/upcoming" className="home-side-shelf-label">
+        Upcoming releases
+      </Link>
+      {failed ? (
+        <p className="home-side-shelf-empty">
+          Upcoming is unavailable right now.
+        </p>
+      ) : items.length > 0 ? (
+        <>
+          <ul className="home-side-diary-list" inert={measuring}>
+            {items.map((item, index) => {
+              const titleLabel = item.episode
+                ? `${item.title} ${item.episode}`
+                : item.title;
+              const overflow = visibleCount != null && index >= visibleCount;
+              const key =
+                item.id != null
+                  ? `${item.type}:${item.id}`
+                  : `${item.type}:tmdb:${item.tmdb_id ?? item.title}`;
+              return (
+                <li
+                  key={key}
+                  className={
+                    overflow
+                      ? 'home-side-diary-row is-shelf-overflow'
+                      : 'home-side-diary-row'
+                  }
+                  inert={overflow}
+                >
+                  <UpcomingItemLink
+                    item={item}
+                    ariaLabel={titleLabel}
+                    sizes="72px"
+                    className="home-side-diary-link transition hover:opacity-90"
+                    posterFrameClassName="home-side-diary-art"
+                  >
+                    <div className="home-side-diary-meta">
+                      <p className="home-side-diary-copy text-muted">
+                        {item.title}
+                      </p>
+                      {item.date ? (
+                        <time
+                          dateTime={item.date}
+                          className="home-side-diary-day"
+                        >
+                          {formatUpcomingShortDate(item.date)}
+                        </time>
+                      ) : null}
+                      {item.episode ? (
+                        <p className="home-side-diary-day">{item.episode}</p>
+                      ) : null}
+                    </div>
+                  </UpcomingItemLink>
+                </li>
+              );
+            })}
+          </ul>
+          <ShelfSeeMore href="/upcoming" label="Upcoming releases" />
+        </>
+      ) : (
+        <p className="home-side-shelf-empty">Nothing tracked yet.</p>
       )}
     </aside>
   );

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '@/components/auth-provider';
 import { CatalogPoster } from '@/components/catalog-poster';
+import { CatalogTrackButton } from '@/components/catalog-track-button';
 import { FormSelect } from '@/components/form-select';
 import { PersonFilmographyTimeline } from '@/components/person-filmography-timeline';
 import { PersonKnownFor } from '@/components/person-known-for';
@@ -215,6 +216,9 @@ export function PersonDetailView({ person }: { person: PersonDetail }) {
             </p>
           )}
           <hr className="title-actions-rule" />
+          <div className="mt-4">
+            <CatalogTrackButton type="person" id={person.id} />
+          </div>
           <PersonKnownFor items={person.known_for} />
           {filtered.length > 0 ? (
             <section className="mt-8 w-full text-left sm:mt-10">

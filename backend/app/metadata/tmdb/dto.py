@@ -106,6 +106,16 @@ class TmdbMovie(BaseModel):
     extras: dict[str, Any] = Field(default_factory=dict)
 
 
+class TmdbNextEpisode(BaseModel):
+    """Lean TMDb ``next_episode_to_air`` stub."""
+
+    model_config = ConfigDict(extra='ignore')
+
+    air_date: str | None = None
+    season_number: int | None = None
+    episode_number: int | None = None
+
+
 class TmdbTvShow(BaseModel):
     """TV fixture / detail payload."""
 
@@ -123,6 +133,7 @@ class TmdbTvShow(BaseModel):
     status: str | None = None
     number_of_seasons: int | None = None
     number_of_episodes: int | None = None
+    next_episode_to_air: TmdbNextEpisode | None = None
     episode_run_time: list[int] = Field(default_factory=list)
     created_by: list[TmdbCreator] = Field(default_factory=list)
     networks: list[TmdbNetwork] = Field(default_factory=list)

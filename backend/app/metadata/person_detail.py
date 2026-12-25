@@ -160,10 +160,19 @@ async def _map_enrich_doc(
             doc.get('filmography') if isinstance(doc.get('filmography'), list) else None
         ),
     )
+    credit_titles = await _map_title_card_ids(
+        session,
+        cards_from_cached(
+            doc.get('credit_titles')
+            if isinstance(doc.get('credit_titles'), list)
+            else None
+        ),
+    )
     return {
         **doc,
         'known_for': [c.model_dump(mode='json') for c in known_for],
         'filmography': [c.model_dump(mode='json') for c in filmography],
+        'credit_titles': [c.model_dump(mode='json') for c in credit_titles],
     }
 
 

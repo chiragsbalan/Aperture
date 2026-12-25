@@ -28,6 +28,7 @@ export function TitlePosterLink({
   posterFrameClassName,
   children,
   priority = false,
+  emptyLabel,
 }: {
   href: string;
   contentId: string;
@@ -40,6 +41,7 @@ export function TitlePosterLink({
   posterFrameClassName?: string;
   children?: ReactNode;
   priority?: boolean;
+  emptyLabel?: string;
 }) {
   const router = useRouter();
 
@@ -75,6 +77,7 @@ export function TitlePosterLink({
       alt={posterAlt}
       sizes={sizes}
       priority={priority}
+      emptyLabel={emptyLabel}
     />
   );
 

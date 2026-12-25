@@ -16,6 +16,7 @@ export function CatalogPoster({
   sizes = '(max-width: 640px) 70vw, 288px',
   aspectClassName = 'aspect-[2/3]',
   className = '',
+  emptyLabel = 'No image',
 }: {
   url: string | null;
   alt: string;
@@ -24,6 +25,8 @@ export function CatalogPoster({
   /** Tailwind aspect utility; default full poster 2:3. */
   aspectClassName?: string;
   className?: string;
+  /** Copy shown in the same-size fallback rectangle. */
+  emptyLabel?: string;
 }) {
   return (
     <CatalogPosterInner
@@ -34,6 +37,7 @@ export function CatalogPoster({
       sizes={sizes}
       aspectClassName={aspectClassName}
       className={className}
+      emptyLabel={emptyLabel}
     />
   );
 }
@@ -45,6 +49,7 @@ function CatalogPosterInner({
   sizes,
   aspectClassName,
   className,
+  emptyLabel,
 }: {
   url: string | null;
   alt: string;
@@ -52,6 +57,7 @@ function CatalogPosterInner({
   sizes: string;
   aspectClassName: string;
   className: string;
+  emptyLabel: string;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -68,9 +74,9 @@ function CatalogPosterInner({
       <div
         role="img"
         aria-label={alt}
-        className={`flex items-center justify-center bg-[var(--color-bg-elevated)] text-[length:var(--text-xs)] text-muted sm:text-sm ${frameClass}`}
+        className={`poster-empty-fallback flex items-center justify-center bg-[var(--color-bg-elevated)] text-muted ${frameClass}`}
       >
-        No image
+        {emptyLabel}
       </div>
     );
   }

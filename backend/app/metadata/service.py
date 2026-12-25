@@ -8,6 +8,7 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +39,7 @@ from app.metadata.schemas import (
     NamedId,
     NowInTheatresResponse,
     PersonDetail,
+    PersonTitleCard,
     ReleaseEvent,
     SeasonDetail,
     SimilarTitle,
@@ -931,6 +933,162 @@ async def content_exists(
         content_type=content_type,
         content_id=content_id,
     )
+
+
+async def person_exists(
+    session: AsyncSession,
+    *,
+    person_id: uuid.UUID,
+) -> bool:
+    """Return True when a catalog person row exists."""
+    person = await metadata_repository.get_person_by_id(session, person_id)
+    return person is not None
+
+
+async def refresh_tv_next_air_stub(
+    session: AsyncSession,
+    *,
+    content_id: uuid.UUID,
+    settings: Settings,
+) -> bool:
+    """Best-effort lean TV stub refresh so next-air fields stay current."""
+    from app.metadata.stub_refresh import refresh_stub_from_tmdb
+    from app.metadata.tmdb.client import TmdbClient, TmdbConfigError
+
+    try:
+        client = TmdbClient.from_settings(settings)
+    except TmdbConfigError:
+        return False
+    try:
+        refreshed = await refresh_stub_from_tmdb(
+            session,
+            content_item_id=content_id,
+            source_namespace='tv',
+            client=client,
+        )
+    except Exception:
+        return False
+    return refreshed is not None
+
+
+@dataclass(frozen=True, slots=True)
+class UpcomingTitleSnapshot:
+    """Lean title fields used by Upcoming calendar assembly."""
+
+    content_type: str
+    id: uuid.UUID
+    title: str
+    poster_url: str | None
+    movie_release_date: date | None
+    tv_next_air_date: date | None
+    tv_status: str | None
+    tv_next_season_number: int | None
+    tv_next_episode_number: int | None
+    refreshed_at: datetime | None
+
+
+async def get_upcoming_title_snapshots(
+    session: AsyncSession,
+    *,
+    refs: list[tuple[str, uuid.UUID]],
+) -> list[UpcomingTitleSnapshot]:
+    """Batch-load movie release and TV next-air stub fields."""
+    items = await metadata_repository.get_content_items_by_refs(
+        session,
+        refs=refs,
+    )
+    out: list[UpcomingTitleSnapshot] = []
+    for item in items:
+        movie_date = item.movie.release_date if item.movie is not None else None
+        tv = item.tv_show
+        out.append(
+            UpcomingTitleSnapshot(
+                content_type=item.content_type,
+                id=item.id,
+                title=item.title,
+                poster_url=_image_url(item.poster_path),
+                movie_release_date=movie_date,
+                tv_next_air_date=tv.next_air_date if tv is not None else None,
+                tv_status=tv.status if tv is not None else None,
+                tv_next_season_number=(
+                    tv.next_season_number if tv is not None else None
+                ),
+                tv_next_episode_number=(
+                    tv.next_episode_number if tv is not None else None
+                ),
+                refreshed_at=item.refreshed_at,
+            )
+        )
+    return out
+
+
+async def map_tmdb_ids_to_content(
+    session: AsyncSession,
+    *,
+    refs: list[tuple[str, int]],
+) -> dict[tuple[str, int], uuid.UUID]:
+    """Map ``(movie|tv, tmdb_id)`` pairs to warm catalog UUIDs."""
+    by_ns: dict[str, list[str]] = {'movie': [], 'tv': []}
+    for kind, tmdb_id in refs:
+        if kind in by_ns:
+            by_ns[kind].append(str(tmdb_id))
+    mapped: dict[tuple[str, int], uuid.UUID] = {}
+    for namespace, external_ids in by_ns.items():
+        if not external_ids:
+            continue
+        rows = await metadata_repository.get_external_ids_by_external(
+            session,
+            source='tmdb',
+            source_namespace=namespace,
+            external_ids=external_ids,
+        )
+        for ext_id, row in rows.items():
+            if row.content_item_id is None:
+                continue
+            try:
+                mapped[(namespace, int(ext_id))] = row.content_item_id
+            except ValueError:
+                continue
+    return mapped
+
+
+async def get_person_upcoming_credits(
+    session: AsyncSession,
+    *,
+    person_id: uuid.UUID,
+) -> tuple[list[PersonTitleCard], bool]:
+    """Return person credit titles for Upcoming expansion.
+
+    Uses cached enrich ``credit_titles`` when present, else cached
+    filmography, else Postgres credits. Does not live-fetch TMDb.
+    The second value is True when the result is a degraded fallback.
+    """
+    from app.metadata.person_detail import _is_neg, _load_enrich_doc
+    from app.metadata.person_enrichment import (
+        cards_from_cached,
+        pg_fallback_enrich_fields,
+    )
+
+    person = await metadata_repository.get_person_by_id(session, person_id)
+    if person is None:
+        return [], True
+    cached = await _load_enrich_doc(person_id)
+    degraded = False
+    cards: list[PersonTitleCard] = []
+    if cached is not None and not _is_neg(cached):
+        raw = cached.get('credit_titles')
+        if not isinstance(raw, list) or not raw:
+            raw = cached.get('filmography')
+        cards = cards_from_cached(raw if isinstance(raw, list) else None)
+    if not cards:
+        fallback = pg_fallback_enrich_fields(person)
+        cards = cards_from_cached(
+            fallback.get('filmography')
+            if isinstance(fallback.get('filmography'), list)
+            else None
+        )
+        degraded = True
+    return cards, degraded
 
 
 async def get_content_summaries(

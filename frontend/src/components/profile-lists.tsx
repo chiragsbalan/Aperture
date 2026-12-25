@@ -67,7 +67,7 @@ export function ProfileLists({ username }: { username: string }) {
       {state.lists.length === 0 ? (
         <p className="pt-4 text-muted">No lists yet.</p>
       ) : (
-        <ul className="divide-y divide-[var(--color-border)] border-b border-[var(--color-border)]">
+        <ul className="divide-y divide-[var(--color-border)]">
           {state.lists.map((list) => {
             const meta = `${list.item_count.toLocaleString('en-US')} title${
               list.item_count === 1 ? '' : 's'

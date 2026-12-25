@@ -246,6 +246,7 @@ async def test_refresh_tv_stub_skips_enrichment_key_delete(
         status='Ended',
         number_of_seasons=5,
         number_of_episodes=62,
+        next_episode_to_air=None,
     )
     item = SimpleNamespace(id=content_id, refreshed_at=None)
     monkeypatch.setattr(
