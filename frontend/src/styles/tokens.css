@@ -138,7 +138,7 @@
   --layout-content-max: 64rem;
   --layout-content-pad-x: 1rem;
   --layout-content-pad-x-sm: 1.5rem;
-  --layout-shell-pad-y: 6rem;
+  --layout-shell-pad-y: 4.75rem;
   --layout-shell-pad-y-at-sm: 6rem;
   --layout-shell-pad-top-at-sm: 7rem;
   --layout-bottom-nav-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));

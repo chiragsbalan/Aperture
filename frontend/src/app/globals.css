@@ -445,7 +445,7 @@
     display: grid;
     grid-template-columns: 6.75rem minmax(0, 1fr);
     column-gap: 1rem;
-    row-gap: 1.25rem;
+    row-gap: 0.75rem;
   }
 
   .catalog-detail-hero-art {

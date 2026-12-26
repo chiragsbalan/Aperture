@@ -58,7 +58,7 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="absolute inset-x-0 top-0 z-[var(--z-header)] flex items-center gap-3 px-5 py-5 sm:gap-4 sm:px-6 sm:py-6">
+    <header className="absolute inset-x-0 top-0 z-[var(--z-header)] flex items-center gap-3 px-5 pt-5 pb-0 sm:gap-4 sm:px-6 sm:py-6">
       <Link
         href="/"
         onClick={onBrandClick}
