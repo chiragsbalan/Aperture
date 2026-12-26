@@ -355,9 +355,9 @@ export function UpcomingCalendarPage() {
 
       {status === 'ready' ? (
         <>
-          {calendar?.degraded ? (
+          {(calendar?.days.length ?? 0) === 0 ? (
             <p className="mt-4 text-sm text-muted">
-              Some release dates may be incomplete.
+              No dated releases this month.
             </p>
           ) : null}
           <div className="upcoming-weekdays" aria-hidden>
@@ -422,13 +422,6 @@ export function UpcomingCalendarPage() {
               );
             })}
           </div>
-          {(calendar?.days.length ?? 0) === 0 ? (
-            <p className="mt-4 text-sm text-muted">
-              No dated releases this month. Track a movie, show, or person to
-              fill the calendar.
-            </p>
-          ) : null}
-
           <section
             className="upcoming-tba"
             aria-labelledby="upcoming-tba-heading"

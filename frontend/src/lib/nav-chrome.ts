@@ -2,6 +2,11 @@
  * @fileoverview Path helpers for signed-in header and bottom-nav current state.
  */
 
+/** True on signed-in or guest home, including the middleware rewrite path. */
+export function isHomePath(pathname: string): boolean {
+  return pathname === '/' || pathname === '/internal/signed-in-home';
+}
+
 /** True on Library shelves and custom list detail. */
 export function isLibraryPath(pathname: string): boolean {
   return pathname.startsWith('/library') || pathname.startsWith('/lists/');

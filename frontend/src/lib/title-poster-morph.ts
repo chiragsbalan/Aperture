@@ -279,6 +279,36 @@ export function recordTitlePosterHeroSnapshot(
   }
 }
 
+/** Last list→detail morph arm, even when the caller does not know the id. */
+export function peekLastTitlePosterMorph(): TitlePosterMorphArm | null {
+  if (armed != null) {
+    return armed;
+  }
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(LAST_MORPH_STORAGE_KEY);
+    if (raw == null || raw === '') {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as TitlePosterMorphArm;
+    if (parsed == null || typeof parsed.contentId !== 'string') {
+      return null;
+    }
+    return {
+      contentId: parsed.contentId,
+      posterUrl:
+        typeof parsed.posterUrl === 'string' || parsed.posterUrl === null
+          ? parsed.posterUrl
+          : null,
+      alt: typeof parsed.alt === 'string' ? parsed.alt : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Read the Back-morph snapshot without consuming it. */
 export function peekTitlePosterHeroSnapshot(): TitlePosterHeroSnapshot | null {
   if (typeof window === 'undefined') {
@@ -314,7 +344,7 @@ export function consumeTitlePosterHeroSnapshot(): TitlePosterHeroSnapshot | null
   return snapshot;
 }
 
-interface TitlePosterSourceRect {
+export interface TitlePosterSourceRect {
   contentId: string;
   rect: {
     top: number;
@@ -343,7 +373,7 @@ export function rememberTitlePosterSourceRect(
   }
 }
 
-function peekTitlePosterSourceRect(): TitlePosterSourceRect | null {
+export function peekTitlePosterSourceRect(): TitlePosterSourceRect | null {
   if (typeof window === 'undefined') {
     return null;
   }

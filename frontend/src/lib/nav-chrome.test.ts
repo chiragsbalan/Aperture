@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  isHomePath,
   isLibraryPath,
   isOwnProfilePath,
   isSettingsPath,
   isUpcomingPath,
 } from './nav-chrome';
+
+describe('isHomePath', () => {
+  it('matches home and the signed-in rewrite path', () => {
+    expect(isHomePath('/')).toBe(true);
+    expect(isHomePath('/internal/signed-in-home')).toBe(true);
+  });
+
+  it('rejects other routes', () => {
+    expect(isHomePath('/upcoming')).toBe(false);
+    expect(isHomePath('/library/diary')).toBe(false);
+  });
+});
 
 describe('isLibraryPath', () => {
   it('matches library shelves and custom lists', () => {

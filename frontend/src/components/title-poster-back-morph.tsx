@@ -3,23 +3,31 @@
 import { useEffect } from 'react';
 
 import {
+  consumeTitlePosterHistoryDirection,
+  installTitlePosterHistoryTracker,
+  isTitleDetailPath,
+} from '@/lib/title-poster-history';
+import {
+  TITLE_POSTER_DATA_ATTR,
   TITLE_POSTER_MORPH_MS,
-  clearTitlePosterHeroSnapshot,
-  consumeTitlePosterHeroSnapshot,
   findTitlePosterElement,
+  peekLastTitlePosterMorph,
   peekTitlePosterHeroSnapshot,
+  peekTitlePosterSourceRect,
   type TitlePosterHeroSnapshot,
 } from '@/lib/title-poster-morph';
 
-const BACK_MORPH_FIND_MAX_FRAMES = 16;
+const MORPH_FIND_MAX_FRAMES = 16;
 
 /**
- * Browser Back skips React View Transitions (sync history restore). This
- * listener FLIPs a poster clone from the detail hero rect back to the list
- * poster after popstate restores the previous page.
+ * Browser Back/Forward skip React View Transitions (sync history restore).
+ * Back FLIPs the detail hero onto the list poster. Forward replays the
+ * list→hero flight from the remembered source rect.
  */
 export function TitlePosterBackMorph() {
   useEffect(() => {
+    installTitlePosterHistoryTracker();
+
     function prefersReducedMotion(): boolean {
       return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
@@ -96,9 +104,14 @@ export function TitlePosterBackMorph() {
       animation.finished.then(finish).catch(finish);
     }
 
+    function findHeroPoster(): HTMLElement | null {
+      return document.querySelector<HTMLElement>(
+        `.catalog-detail-hero [${TITLE_POSTER_DATA_ATTR}]`,
+      );
+    }
+
     function runBackMorph(): void {
       if (prefersReducedMotion()) {
-        clearTitlePosterHeroSnapshot();
         return;
       }
 
@@ -113,18 +126,19 @@ export function TitlePosterBackMorph() {
 
       let attempts = 0;
       const tryFind = (): void => {
-        const target = findTitlePosterElement(snapshot.contentId);
+        const onTitle = isTitleDetailPath(window.location.pathname);
+        const target = onTitle
+          ? findHeroPoster()
+          : findTitlePosterElement(snapshot.contentId);
         if (target != null) {
           const to = target.getBoundingClientRect();
           if (to.width >= 1 && to.height >= 1) {
-            consumeTitlePosterHeroSnapshot();
             runFlip(snapshot, target);
             return;
           }
         }
         attempts += 1;
-        if (attempts >= BACK_MORPH_FIND_MAX_FRAMES) {
-          clearTitlePosterHeroSnapshot();
+        if (attempts >= MORPH_FIND_MAX_FRAMES) {
           return;
         }
         window.requestAnimationFrame(tryFind);
@@ -132,10 +146,74 @@ export function TitlePosterBackMorph() {
       tryFind();
     }
 
+    function runForwardMorph(): void {
+      if (prefersReducedMotion()) {
+        return;
+      }
+
+      const source = peekTitlePosterSourceRect();
+      const arm = peekLastTitlePosterMorph();
+      const snapshot = peekTitlePosterHeroSnapshot();
+      const posterUrl = arm?.posterUrl ?? snapshot?.posterUrl ?? null;
+      const from = source?.rect ?? null;
+      if (from == null || from.width < 1 || from.height < 1) {
+        return;
+      }
+
+      let attempts = 0;
+      const tryLand = (): void => {
+        const hero = findHeroPoster();
+        if (hero != null) {
+          const to = hero.getBoundingClientRect();
+          if (to.width >= 1 && to.height >= 1) {
+            runFlip(
+              {
+                contentId: arm?.contentId ?? source?.contentId ?? '',
+                posterUrl,
+                alt: arm?.alt ?? snapshot?.alt ?? '',
+                rect: from,
+              },
+              hero,
+            );
+            return;
+          }
+        }
+        attempts += 1;
+        if (attempts < MORPH_FIND_MAX_FRAMES) {
+          window.requestAnimationFrame(tryLand);
+        }
+      };
+      tryLand();
+    }
+
     function onPopState(): void {
-      // Next restores the previous route inside this same popstate turn.
-      // Defer so the list poster exists before we FLIP to it.
+      const direction = consumeTitlePosterHistoryDirection();
+      // Next restores the route inside this same popstate turn.
       window.setTimeout(() => {
+        const onTitle = isTitleDetailPath(window.location.pathname);
+        if (direction === 'forward' && onTitle) {
+          runForwardMorph();
+          return;
+        }
+        if (direction === 'forward' && !onTitle) {
+          runBackMorph();
+          return;
+        }
+        if (onTitle) {
+          const snapshot = peekTitlePosterHeroSnapshot();
+          const hero = findHeroPoster();
+          const heroId = hero?.getAttribute(TITLE_POSTER_DATA_ATTR);
+          if (
+            snapshot != null &&
+            heroId != null &&
+            heroId !== snapshot.contentId
+          ) {
+            runBackMorph();
+            return;
+          }
+          runForwardMorph();
+          return;
+        }
         runBackMorph();
       }, 40);
     }

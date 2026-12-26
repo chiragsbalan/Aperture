@@ -1,16 +1,8 @@
 'use client';
 
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 
-import { MOTION_DURATION_MED_MS } from '@/lib/motion';
 import {
-  upcomingDialStatus,
   upcomingMonthHasItems,
   upcomingMonthIsPast,
   upcomingYearHasItems,
@@ -33,10 +25,6 @@ const MONTHS = [
 ];
 
 const MONTH_VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 function UpcomingDialColumn({
   values,
@@ -155,43 +143,6 @@ function UpcomingDialColumn({
   );
 }
 
-function UpcomingDialStatus({ text }: { text: string | null }) {
-  const [shown, setShown] = useState(text);
-  const [visible, setVisible] = useState(text != null);
-
-  useEffect(() => {
-    if (text === shown) {
-      setVisible(text != null);
-      return;
-    }
-    if (prefersReducedMotion()) {
-      setShown(text);
-      setVisible(text != null);
-      return;
-    }
-    setVisible(false);
-    const timer = window.setTimeout(
-      () => {
-        setShown(text);
-        setVisible(text != null);
-      },
-      shown === null ? 0 : MOTION_DURATION_MED_MS,
-    );
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [shown, text]);
-
-  return (
-    <p
-      className={`upcoming-dial-status${visible ? ' is-visible' : ''}`}
-      aria-live="polite"
-    >
-      {shown ?? ''}
-    </p>
-  );
-}
-
 /** Year and month wheels for the Upcoming calendar sheet. */
 export function UpcomingMonthDial({
   years,
@@ -213,13 +164,6 @@ export function UpcomingMonthDial({
   onMonthChange: (month: number) => void;
 }) {
   const pastCombo = upcomingMonthIsPast(year, month, todayYear, todayMonth);
-  const status = upcomingDialStatus(
-    year,
-    month,
-    datedMonths,
-    todayYear,
-    todayMonth,
-  );
 
   return (
     <div className="upcoming-dial">
@@ -247,7 +191,6 @@ export function UpcomingMonthDial({
         }
         onSelect={onMonthChange}
       />
-      <UpcomingDialStatus text={status} />
     </div>
   );
 }
