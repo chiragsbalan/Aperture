@@ -14,6 +14,7 @@ import {
 } from '@/components/nav-chrome-icons';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import {
+  isHomePath,
   isLibraryPath,
   isOwnProfilePath,
   isSettingsPath,
@@ -21,10 +22,10 @@ import {
 } from '@/lib/nav-chrome';
 
 const TAB_CLASS =
-  'inline-flex min-h-12 items-center justify-center text-muted transition-colors hover:text-foreground focus-visible:text-foreground';
+  'inline-flex min-h-12 items-center justify-center transition-colors hover:text-foreground focus-visible:text-foreground';
 
 function tabClass(current: boolean): string {
-  return current ? `${TAB_CLASS} text-foreground` : TAB_CLASS;
+  return current ? `${TAB_CLASS} text-foreground` : `${TAB_CLASS} text-muted`;
 }
 
 /**
@@ -38,7 +39,7 @@ export function SiteBottomNav() {
   const signedIn = status === 'signed_in';
   const ownUsername = me?.user?.username?.trim() || '';
   const profileHref = ownUsername ? `/u/${ownUsername}` : '/settings';
-  const homeCurrent = pathname === '/';
+  const homeCurrent = isHomePath(pathname);
   const upcomingCurrent = isUpcomingPath(pathname);
   const libraryCurrent = isLibraryPath(pathname);
   const settingsCurrent = isSettingsPath(pathname);

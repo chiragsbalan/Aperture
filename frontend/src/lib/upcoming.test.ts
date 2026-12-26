@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildUpcomingMonthCells,
   formatUpcomingDayLabel,
-  upcomingDialStatus,
   upcomingDialYears,
   upcomingMonthHasItems,
   upcomingMonthIsPast,
@@ -96,29 +95,6 @@ describe('upcomingMonthIsPast', () => {
     expect(upcomingMonthIsPast(2026, 11, 2026, 12)).toBe(true);
     expect(upcomingMonthIsPast(2026, 12, 2026, 12)).toBe(false);
     expect(upcomingMonthIsPast(2027, 1, 2026, 12)).toBe(false);
-  });
-});
-
-describe('upcomingDialStatus', () => {
-  const datedMonths = [
-    { year: 2027, month: 1 },
-    { year: 2027, month: 6 },
-  ];
-
-  it('names an empty future month', () => {
-    expect(upcomingDialStatus(2027, 5, datedMonths, 2026, 12)).toBe(
-      'No upcoming releases in May 2027',
-    );
-  });
-
-  it('names an empty future year', () => {
-    expect(upcomingDialStatus(2026, 12, datedMonths, 2026, 12)).toBe(
-      'No upcoming releases in 2026',
-    );
-  });
-
-  it('stays silent for a past month', () => {
-    expect(upcomingDialStatus(2026, 11, datedMonths, 2026, 12)).toBeNull();
   });
 });
 

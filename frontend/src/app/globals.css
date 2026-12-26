@@ -2599,22 +2599,6 @@
     pointer-events: none;
   }
 
-  .upcoming-dial-status {
-    grid-column: 1 / -1;
-    min-height: 1.25rem;
-    margin: 0.75rem 0 0;
-    color: var(--color-fg-muted);
-    font-size: 0.8125rem;
-    line-height: 1.25rem;
-    text-align: center;
-    opacity: 0;
-    transition: opacity var(--duration-med) var(--ease-out);
-  }
-
-  .upcoming-dial-status.is-visible {
-    opacity: 1;
-  }
-
   @media (max-width: 640px) {
     .upcoming-cell {
       min-height: 4rem;
@@ -3050,7 +3034,6 @@
   .search-overlay-backdrop.is-leaving,
   .overlay-panel-motion,
   .overlay-panel-motion.is-leaving,
-  .upcoming-dial-status,
   .diary-entry-item,
   .diary-entry-item.is-leaving,
   .status-pulse::before,
@@ -3074,10 +3057,6 @@
     transform: none;
     opacity: 0.7;
     background: var(--color-accent);
-  }
-
-  .upcoming-dial-status {
-    transition: none;
   }
 
   .title-tab-indicator,

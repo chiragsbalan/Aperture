@@ -373,33 +373,6 @@ export function upcomingYearHasItems(
   return datedMonths.some((row) => row.year === year);
 }
 
-/**
- * Status copy for an empty Upcoming dial selection.
- * Past months stay silent. Empty years and months get a short line.
- */
-export function upcomingDialStatus(
-  year: number,
-  month: number,
-  datedMonths: UpcomingDatedMonth[],
-  todayYear: number,
-  todayMonth: number,
-): string | null {
-  if (upcomingMonthIsPast(year, month, todayYear, todayMonth)) {
-    return null;
-  }
-  if (!upcomingYearHasItems(datedMonths, year)) {
-    return `No upcoming releases in ${year}`;
-  }
-  if (!upcomingMonthHasItems(datedMonths, year, month)) {
-    const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleString(
-      'en-US',
-      { month: 'long', timeZone: 'UTC' },
-    );
-    return `No upcoming releases in ${monthLabel} ${year}`;
-  }
-  return null;
-}
-
 /** True when the picker year-month has at least one dated tracked title. */
 export function upcomingMonthHasItems(
   datedMonths: UpcomingDatedMonth[],
