@@ -19,9 +19,7 @@ import {
   applySiblingInert,
   clearBodyDataAttr,
   clearSiblingInert,
-  CLOSE_ACCOUNT_EVENT,
   CLOSE_SEARCH_EVENT,
-  dispatchOverlayClose,
   type FinishCloseOptions,
   lockBodyOverflow,
   restoreBodyOverflow,
@@ -29,6 +27,7 @@ import {
   SEARCH_OPEN_ATTR,
   setBodyDataAttr,
 } from '@/lib/overlay_chrome';
+import { trapTabKey } from '@/lib/overlay-focus';
 
 type OverlayPhase = 'closed' | 'open' | 'closing';
 
@@ -61,7 +60,6 @@ export function SiteSearch({ initialQuery = '' }: { initialQuery?: string }) {
   const descriptionId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const closeTimerRef = useRef<number | null>(null);
   const previousOverflowRef = useRef('');
   const inertedRef = useRef<HTMLElement[]>([]);
@@ -180,29 +178,7 @@ export function SiteSearch({ initialQuery = '' }: { initialQuery?: string }) {
         }
       }
 
-      if (event.key !== 'Tab') {
-        return;
-      }
-
-      const input = inputRef.current;
-      const closeButton = closeButtonRef.current;
-      if (!input || !closeButton) {
-        return;
-      }
-
-      const first = input;
-      const last = closeButton;
-      const active = document.activeElement;
-
-      if (event.shiftKey) {
-        if (active === first || !portalRoot.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !portalRoot.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
+      trapTabKey(event, portalRoot);
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -302,11 +278,10 @@ export function SiteSearch({ initialQuery = '' }: { initialQuery?: string }) {
                 <div className="overlay-header-rule flex items-center justify-between px-4 py-3">
                   <p className="header-search-label text-muted">Search</p>
                   <button
-                    ref={closeButtonRef}
                     type="button"
                     onClick={requestDismiss}
                     aria-label="Close search"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
                   >
                     <CloseIcon />
                   </button>
@@ -344,13 +319,11 @@ export function SiteSearch({ initialQuery = '' }: { initialQuery?: string }) {
         ref={triggerRef}
         type="button"
         onClick={() => {
-          // B1: peer finishClose synchronously before our chrome applies.
-          dispatchOverlayClose(CLOSE_ACCOUNT_EVENT);
           navigatedAwayRef.current = false;
           clearCloseTimer();
           setPhase('open');
         }}
-        className="header-search-trigger inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 px-2 text-muted transition-colors hover:text-foreground focus-visible:text-foreground sm:h-12 sm:min-w-12"
+        className="header-search-trigger inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 px-1 text-muted transition-colors hover:text-foreground focus-visible:text-foreground sm:h-12 sm:min-w-12 sm:px-1.5"
         aria-label="Search movies, TV, and people"
         aria-expanded={isVisible}
         aria-controls={isVisible ? dialogId : undefined}

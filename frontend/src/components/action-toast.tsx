@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const TOAST_MS = 5000;
 
@@ -20,6 +21,11 @@ export function ActionToast({
 }) {
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -30,10 +36,14 @@ export function ActionToast({
     };
   }, [message]);
 
-  return (
+  if (!mounted) {
+    return null;
+  }
+
+  return createPortal(
     <div
       role="status"
-      className="pointer-events-auto fixed inset-x-0 bottom-6 z-[var(--z-overlay)] flex justify-center px-4"
+      className="action-toast pointer-events-auto fixed inset-x-0 z-[var(--z-toast)] flex justify-center px-4"
     >
       <div className="overlay-surface flex max-w-md items-center gap-4 px-4 py-3 text-sm text-foreground">
         <p className="min-w-0 flex-1">{message}</p>
@@ -50,6 +60,7 @@ export function ActionToast({
           </button>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

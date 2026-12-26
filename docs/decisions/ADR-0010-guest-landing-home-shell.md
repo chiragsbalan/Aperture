@@ -6,6 +6,7 @@
 - **Implements in:** Guest browse landing (`feature/guest-browse-home` / PR #34)
 - **Amended:** 2026-08-06 — guest mosaic only (no shell atmosphere); hero uses stable `svh` so mosaic does not resize with mobile browser chrome
 - **Amended:** 2026-12-25 (P4.5) — signed-in home Friends are watching rail reads `/api/v1/me/following/activity` ([ADR-0022](ADR-0022-activity-feed.md))
+- **Amended:** 2026-12-26 — compact guest header shows Log in ([ADR-0024](ADR-0024-mobile-bottom-nav.md))
 
 ## Context
 
@@ -23,7 +24,7 @@ After pc.2 shipped cold TMDb discovery rails for signed-in home, the logged-out 
 
 ### Chrome
 
-- **Guest header:** brand + search only (no Sign in / Create account in the header; auth starts from Get started / in-place panels).
+- **Guest header:** brand + search. From iPad mini landscape upward there is still no Sign in / Create account in the header; auth starts from Get started / in-place panels. On compact views (phones, portrait tablets, phone landscape) the header also shows **Log in**, which opens `/login`. See [ADR-0024](ADR-0024-mobile-bottom-nav.md).
 - **Logout** (settings and account panel) returns to **`/`** (guest landing), not `/login`.
 - Dedicated `/login` and `/signup` routes remain for deep links / OAuth error landings; in-place panels on `/` use the same `AuthForm` + `/api/auth/*` BFF routes.
 - **Guest visual shell:** poster mosaic + veil on charcoal page background only. Guest `/` and `(guest-shell)` **do not** use randomized purple/blue `.shell-atmosphere` lobes (see [ADR-0012](ADR-0012-brand-shell-atmosphere.md) for where atmosphere applies).

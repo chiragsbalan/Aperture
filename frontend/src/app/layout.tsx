@@ -1,11 +1,12 @@
 import { AppAtmosphere } from '@/components/app-atmosphere';
 import { AuthProvider } from '@/components/auth-provider';
 import { NavigationPending } from '@/components/navigation-pending';
+import { SiteBottomNav } from '@/components/site-bottom-nav';
 import { ThemeSync } from '@/components/theme-sync';
 import { TitlePosterBackMorph } from '@/components/title-poster-back-morph';
 import { TitlePosterFlightAbandon } from '@/components/title-poster-flight-abandon';
 import { SHELL_ATMOSPHERE_RANDOMIZE_SCRIPT } from '@/lib/shell-atmosphere';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Outfit } from 'next/font/google';
 import Script from 'next/script';
 import { Suspense } from 'react';
@@ -21,6 +22,12 @@ const outfit = Outfit({
 export const metadata: Metadata = {
   title: 'Aperture',
   description: 'A cinematic window into film and television.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 /**
@@ -62,6 +69,7 @@ export default function RootLayout({
             <AppAtmosphere />
           </Suspense>
           <div className="relative z-[1]">{children}</div>
+          <SiteBottomNav />
         </AuthProvider>
       </body>
     </html>
