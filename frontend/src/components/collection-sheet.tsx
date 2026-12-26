@@ -17,7 +17,6 @@ import {
   applySiblingInert,
   clearBodyDataAttr,
   clearSiblingInert,
-  CLOSE_ACCOUNT_EVENT,
   CLOSE_SEARCH_EVENT,
   dispatchOverlayClose,
   lockBodyOverflow,
@@ -25,6 +24,7 @@ import {
   saveBodyOverflow,
   setBodyDataAttr,
 } from '@/lib/overlay_chrome';
+import { trapTabKey } from '@/lib/overlay-focus';
 import { useScrollFadeY } from '@/lib/scroll-fade';
 
 const COLLECTION_SHEET_OPEN_ATTR = 'data-collection-sheet-open';
@@ -130,7 +130,6 @@ export function CollectionSheet({
   useEffect(() => {
     if (open) {
       dispatchOverlayClose(CLOSE_SEARCH_EVENT);
-      dispatchOverlayClose(CLOSE_ACCOUNT_EVENT);
       clearCloseTimer();
       finishCloseOnceRef.current = false;
       setPresent(true);
@@ -180,6 +179,11 @@ export function CollectionSheet({
       if (event.key === 'Escape') {
         event.preventDefault();
         requestCloseRef.current();
+        return;
+      }
+      const panel = panelRef.current;
+      if (panel != null) {
+        trapTabKey(event, panel);
       }
     };
 

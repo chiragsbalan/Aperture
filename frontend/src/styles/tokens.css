@@ -141,6 +141,7 @@
   --layout-shell-pad-y: 6rem;
   --layout-shell-pad-y-at-sm: 6rem;
   --layout-shell-pad-top-at-sm: 7rem;
+  --layout-bottom-nav-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
 
   /* 1920×1080 is the authored baseline. Scale applies in landscape ≥1024px. */
   --ui-baseline-width: 1920px;
@@ -158,6 +159,7 @@
 
   --z-base: 1;
   --z-header: 10;
+  --z-toast: 40;
   --z-overlay: 50;
   --z-skip: 50;
 

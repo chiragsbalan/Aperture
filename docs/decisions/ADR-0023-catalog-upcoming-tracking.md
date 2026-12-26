@@ -31,7 +31,7 @@ New domain `app.upcoming` owns `catalog_tracks`: UUIDv7 `id`, `owner_user_id`, `
 - Server today is the UTC calendar date. Past dated items drop from views and stay tracked.
 - Missing dates go to a Date TBA section outside the month grid. The home rail shows dated items only.
 - Display merge is one row per title. Contains/toggle stays per entity.
-- A title that appears only because a person is tracked carries `via_person_id` plus the person name and credit. The credit is the person's strongest role on that title: directing, creating, principal acting, principal writing, principal producing, minor acting, department heads, other crew, then assistant jobs. Known-for is only a tiebreaker. Date TBA lists directly tracked undated movies and shows in separate groups. Followed people sit in a People section under the calendar. Opening a person shows that person's upcoming titles in a scrollable sheet. Movie and TV rows on Upcoming open the title page.
+- A title that appears only because a person is tracked carries `via_person_id` plus the person name and credit. The credit is the person's strongest role on that title: directing, creating, principal acting, principal writing, principal producing, minor acting, department heads, other crew, then assistant jobs. Known-for is only a tiebreaker. Date TBA is the parent section under the calendar whenever there are directly tracked undated movies, directly tracked undated shows, or followed people. Movies, Shows, and People are collapsible groups inside it, each with a disclosure chevron before the label. Opening a person shows that person's upcoming titles in a scrollable sheet. Movie and TV rows on Upcoming open the title page.
 
 ### Caps and degrade
 

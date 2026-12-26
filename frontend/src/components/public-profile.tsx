@@ -14,6 +14,7 @@ import {
 
 import { CollectionSheet } from '@/components/collection-sheet';
 import { FollowButton } from '@/components/follow-button';
+import { SettingsNavIcon } from '@/components/nav-chrome-icons';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import { ProfileNav } from '@/components/profile-nav';
 import {
@@ -291,8 +292,21 @@ export function PublicProfileView({
               />
             </div>
             <div ref={identityRef} className="min-w-0 flex-1">
-              <h1 className="type-page-lg text-foreground">{title}</h1>
-              <p className="mt-1 text-muted">@{profile.username}</p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="type-page-lg text-foreground">{title}</h1>
+                  <p className="mt-1 text-muted">@{profile.username}</p>
+                </div>
+                {profile.is_owner ? (
+                  <Link
+                    href="/settings"
+                    aria-label="Settings"
+                    className="profile-settings-compact inline-flex h-11 w-11 shrink-0 items-center justify-center text-muted transition-colors hover:text-foreground focus-visible:text-foreground"
+                  >
+                    <SettingsNavIcon className="h-5 w-5" />
+                  </Link>
+                ) : null}
+              </div>
               <div className="mt-3">
                 {profile.is_owner ? (
                   <Link

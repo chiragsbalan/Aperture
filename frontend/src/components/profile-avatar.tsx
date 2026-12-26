@@ -5,6 +5,7 @@ interface ProfileAvatarProps {
   displayName?: string | null;
   avatarUrl?: string | null;
   size?: 'sm' | 'md' | 'lg';
+  className?: string;
 }
 
 export function ProfileAvatar({
@@ -12,14 +13,17 @@ export function ProfileAvatar({
   displayName,
   avatarUrl,
   size = 'md',
+  className = '',
 }: ProfileAvatarProps) {
   const initials = initialsFromProfile(displayName, username);
   const sizeClass =
-    size === 'lg'
-      ? 'h-full w-full text-3xl sm:text-4xl'
-      : size === 'sm'
-        ? 'h-10 w-10 text-sm sm:h-11 sm:w-11 sm:text-base'
-        : 'h-12 w-12 text-base';
+    className !== ''
+      ? className
+      : size === 'lg'
+        ? 'h-full w-full text-3xl sm:text-4xl'
+        : size === 'sm'
+          ? 'h-10 w-10 text-sm sm:h-11 sm:w-11 sm:text-base'
+          : 'h-12 w-12 text-base';
 
   if (avatarUrl) {
     return (

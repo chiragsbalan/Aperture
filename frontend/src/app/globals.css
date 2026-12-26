@@ -364,6 +364,79 @@
     }
   }
 
+  .header-account-desktop {
+    display: none;
+  }
+
+  .header-guest-login {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    padding-inline: 0.35rem;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    text-decoration: none;
+  }
+
+  .header-guest-login:hover,
+  .header-guest-login:focus-visible {
+    color: var(--color-fg);
+  }
+
+  .site-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-header);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    min-height: var(--layout-bottom-nav-height);
+    padding: 0.35rem 0.25rem env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg);
+  }
+
+  /* Cover the home-indicator gap and iOS overscroll so posters cannot
+     show between the bar and the physical bottom of the screen. */
+  .site-bottom-nav::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 50vh;
+    background: var(--color-bg);
+    pointer-events: none;
+  }
+
+  .action-toast {
+    bottom: 1.5rem;
+  }
+
+  @media (min-width: 1024px) and (orientation: landscape) {
+    .header-account-desktop {
+      display: contents;
+    }
+
+    .header-guest-login,
+    .site-bottom-nav,
+    .profile-settings-compact {
+      display: none;
+    }
+  }
+
+  @media not all and (min-width: 1024px) and (orientation: landscape) {
+    html[data-bottom-nav] #main-content {
+      padding-bottom: var(--layout-bottom-nav-height);
+    }
+
+    html[data-bottom-nav] .action-toast {
+      bottom: calc(var(--layout-bottom-nav-height) + 0.75rem);
+    }
+  }
+
   /*
    * Catalog detail hero (movie / TV / person) — art left, copy right.
    * Keep loading shells on the same tracks so the title-poster morph does not shift.
@@ -429,8 +502,8 @@
   }
 
   /*
-   * Shared overlay chrome — account menu, search, CollectionSheet, form
-   * selects, and any popup. Flat elevated fill; no colored wash.
+   * Shared overlay chrome — search, CollectionSheet, form selects, and
+   * any popup. Flat elevated fill; no colored wash.
    */
   .overlay-surface {
     border: 1px solid var(--color-border);
@@ -2168,34 +2241,6 @@
     }
   }
 
-  /* Account menu: dropdown from profile icon. */
-  .account-menu-backdrop {
-    background: var(--overlay-backdrop);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    animation: search-backdrop-in var(--duration-med) var(--ease-out) both;
-  }
-
-  .account-menu-backdrop.is-leaving {
-    animation: search-backdrop-out var(--duration-med) var(--ease-out) both;
-  }
-
-  .account-menu-panel {
-    animation: account-menu-drop-in var(--duration-med) var(--ease-out) both;
-  }
-
-  .account-menu-panel.is-leaving {
-    animation: account-menu-drop-out var(--duration-med) var(--ease-out) both;
-  }
-
-  .account-menu-item {
-    animation: account-menu-item-in var(--duration-med) var(--ease-out) both;
-  }
-
-  .account-menu-panel.is-leaving .account-menu-item {
-    animation: none;
-  }
-
   /* Upcoming month grid: posters in day cells, TBA list below. */
   .upcoming-monthbar {
     display: flex;
@@ -2360,6 +2405,53 @@
 
   .upcoming-tba-group {
     margin-top: 1.25rem;
+  }
+
+  .upcoming-tba-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .upcoming-tba-chevron {
+    flex: 0 0 auto;
+    color: var(--color-muted);
+    transition:
+      transform var(--duration-med) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .upcoming-tba-toggle:hover .upcoming-tba-chevron,
+  .upcoming-tba-toggle:focus-visible .upcoming-tba-chevron {
+    color: var(--color-fg);
+  }
+
+  .upcoming-tba-chevron.is-collapsed {
+    transform: rotate(-90deg);
+  }
+
+  .upcoming-tba-panel {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows var(--duration-med) var(--ease-out);
+  }
+
+  .upcoming-tba-panel.is-collapsed {
+    grid-template-rows: 0fr;
+  }
+
+  .upcoming-tba-panel-inner {
+    min-height: 0;
+    overflow: hidden;
   }
 
   .upcoming-tba-list {
@@ -2767,42 +2859,6 @@
   }
 }
 
-@keyframes account-menu-drop-in {
-  from {
-    opacity: 0;
-    transform: translateY(-0.5rem) scale(0.97);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes account-menu-drop-out {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  to {
-    opacity: 0;
-    transform: translateY(-0.35rem) scale(0.98);
-  }
-}
-
-@keyframes account-menu-item-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.35rem);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes search-backdrop-in {
   from {
     opacity: 0;
@@ -3022,7 +3078,9 @@
   .title-tab-panel,
   .motion-size,
   .catalog-backdrop,
-  .library-action-icon-glyph {
+  .library-action-icon-glyph,
+  .upcoming-tba-chevron,
+  .upcoming-tba-panel {
     transition: none !important;
   }
 
@@ -3043,12 +3101,7 @@
   .guest-hero-slide-in-up,
   .guest-hero-slide-in-down,
   .guest-hero-slide-out-up,
-  .guest-hero-slide-out-down,
-  .account-menu-backdrop,
-  .account-menu-backdrop.is-leaving,
-  .account-menu-panel,
-  .account-menu-panel.is-leaving,
-  .account-menu-item {
+  .guest-hero-slide-out-down {
     animation: none !important;
     opacity: 1;
     transform: none;

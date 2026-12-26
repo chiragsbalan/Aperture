@@ -1,15 +1,11 @@
 /**
- * @fileoverview Shared body-chrome helpers for header overlays (search, account).
+ * @fileoverview Shared body-chrome helpers for header overlays (search).
  */
 
-/** Dispatched when AccountMenu opens; SiteSearch must finishClose synchronously. */
+/** Dispatched when a peer overlay opens; SiteSearch must finishClose synchronously. */
 export const CLOSE_SEARCH_EVENT = 'aperture:close-search';
 
-/** Dispatched when SiteSearch opens; AccountMenu must finishClose synchronously. */
-export const CLOSE_ACCOUNT_EVENT = 'aperture:close-account';
-
 export const SEARCH_OPEN_ATTR = 'data-search-open';
-export const ACCOUNT_OPEN_ATTR = 'data-account-open';
 
 export interface FinishCloseOptions {
   suppressFocusRestore?: boolean;

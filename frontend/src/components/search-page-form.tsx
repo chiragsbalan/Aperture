@@ -11,7 +11,7 @@ const MAX_QUERY_LENGTH = 100;
 
 /**
  * Expanded navbar search field used on ``/search`` in place of the icon
- * trigger. Same slot as ``SiteSearch`` (immediately left of AccountMenu).
+ * trigger. Same slot as ``SiteSearch`` (immediately left of Library).
  *
  * Grows with the typed query via an invisible text sizer (real glyph width),
  * so the magnifier chrome does not clip characters. Capped at half the
@@ -80,7 +80,7 @@ export function SearchPageForm() {
       <label htmlFor={inputId} className="sr-only">
         Search titles and people
       </label>
-      <div className="inline-grid h-11 max-w-[50vw] grid-cols-[minmax(0,auto)_auto] items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--overlay-surface-bg)] px-2.5 backdrop-blur-[14px] sm:h-12 sm:max-w-[33.333vw] sm:gap-2.5 sm:px-3">
+      <div className="inline-grid h-11 max-w-[min(50vw,calc(100vw-11rem))] grid-cols-[minmax(0,auto)_auto] items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--overlay-surface-bg)] px-2.5 backdrop-blur-[14px] sm:h-12 sm:max-w-[33.333vw] sm:gap-2.5 sm:px-3">
         <div className="inline-grid min-w-[4.5rem] max-w-full items-center overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           <span
             aria-hidden
