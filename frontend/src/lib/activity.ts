@@ -158,14 +158,29 @@ export function activityLine(
   return `${activityPersonName(item.actor)} ${action}`;
 }
 
+export const FRIEND_WATCHING_VERBS = ['watched', 'rated', 'reviewed'] as const;
+
+export function isFriendWatchingLog(item: ActivityEvent): boolean {
+  return (
+    (item.verb === 'watched' ||
+      item.verb === 'rated' ||
+      item.verb === 'reviewed') &&
+    item.content != null
+  );
+}
+
 function activityQuery(page?: {
   afterOccurredAt?: string | null;
   afterId?: string | null;
+  verbs?: readonly string[];
 }): string {
   const params = new URLSearchParams({ limit: '24' });
   if (page?.afterOccurredAt && page.afterId) {
     params.set('after_occurred_at', page.afterOccurredAt);
     params.set('after_id', page.afterId);
+  }
+  for (const verb of page?.verbs ?? []) {
+    params.append('verb', verb);
   }
   return params.toString();
 }
@@ -195,6 +210,7 @@ export async function fetchProfileActivity(
 export async function fetchFollowingActivity(cursor?: {
   afterOccurredAt?: string | null;
   afterId?: string | null;
+  verbs?: readonly string[];
 }): Promise<{ ok: true; page: ActivityPage } | { ok: false; message: string }> {
   const res = await fetch(
     `/api/proxy/api/v1/users/me/following/activity?${activityQuery(cursor)}`,

@@ -23,6 +23,7 @@ export const BROWSE_SHELF_ROUTES = {
   nowInTheatres: '/browse/now-in-theatres',
   topMovies: '/browse/top-movies',
   topTv: '/browse/top-tv',
+  friendsWatching: '/browse/friends-watching',
 } as const;
 
 /** Default page size for unbounded shelves (matches ADR-0008 / system lists). */

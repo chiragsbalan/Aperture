@@ -75,7 +75,7 @@ export function HomeRailsSkeleton({
 } = {}) {
   const body = (
     <div
-      className="layout-content layout-shell-pad-top space-y-10 pb-16 sm:space-y-14 sm:pb-24"
+      className="layout-content space-y-10 pb-16 sm:space-y-14 sm:pb-24"
       role="status"
       aria-live="polite"
       aria-busy="true"

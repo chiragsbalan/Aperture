@@ -43,6 +43,32 @@ function GlobeOutlineIcon({ className }: { className?: string }) {
   );
 }
 
+/** Outline lock (private) or globe (public) for a custom list. */
+export function ListVisibilityMark({
+  visibility,
+  className,
+}: {
+  visibility: ListVisibility;
+  className?: string;
+}) {
+  const Icon = visibility === 'public' ? GlobeOutlineIcon : LockOutlineIcon;
+  const label = listVisibilityLabel(visibility);
+  return (
+    <span
+      className={[
+        'inline-flex h-10 w-10 items-center justify-center text-muted',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      aria-label={label}
+      title={label}
+    >
+      <Icon className="text-base" />
+    </span>
+  );
+}
+
 /**
  * Custom list name + outline lock (private) / globe (public) mark.
  * Use everywhere a list title is displayed (not edit form controls).

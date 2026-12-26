@@ -7,7 +7,11 @@ import { cookies, headers } from 'next/headers';
 import { upstreamApiBaseUrl } from '@/lib/api';
 import { accessCookieName } from '@/lib/auth-cookies';
 import { UPSTREAM_FETCH_TIMEOUT_MS } from '@/lib/bff-proxy';
-import type { ActivityEvent, ActivityPage } from '@/lib/activity';
+import {
+  isFriendWatchingLog,
+  type ActivityEvent,
+  type ActivityPage,
+} from '@/lib/activity';
 import type {
   LibraryContentSummary,
   SystemListResponse,
@@ -28,12 +32,7 @@ export const HOME_UPCOMING_LIMIT = 12;
 export const HOME_FRIENDS_WATCHING_FETCH_LIMIT = 18;
 
 function isHomeFriendLog(item: ActivityEvent): boolean {
-  return (
-    (item.verb === 'watched' ||
-      item.verb === 'rated' ||
-      item.verb === 'reviewed') &&
-    item.content != null
-  );
+  return isFriendWatchingLog(item);
 }
 
 export interface HomeSideShelves {

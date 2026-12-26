@@ -19,11 +19,11 @@ describe('initialsFromProfile', () => {
 });
 
 describe('PROFILE_TABS', () => {
-  it('follows Library order and keeps profile-only tabs last', () => {
+  it('puts Diary first and keeps profile-only tabs last', () => {
     expect(PROFILE_TABS.map((tab) => tab.label)).toEqual([
+      'Diary',
       'Watchlist',
       'Lists',
-      'Diary',
       'Reviews',
       'Activity',
     ]);

@@ -112,25 +112,31 @@ function UpcomingTbaGroup({
   headingId,
   headingLevel = 'h3',
   className,
+  defaultOpen = false,
+  empty = false,
   children,
 }: {
   heading: string;
   headingId: string;
   headingLevel?: 'h2' | 'h3';
   className?: string;
+  defaultOpen?: boolean;
+  empty?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(defaultOpen);
   const panelId = `${headingId}-panel`;
   const HeadingTag = headingLevel;
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   return (
-    <div className={className ?? 'upcoming-tba-group'}>
+    <div
+      className={`${className ?? 'upcoming-tba-group'}${empty ? ' is-empty' : ''}`}
+    >
       <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-border)] pb-2">
         <HeadingTag
           id={headingId}
-          className="type-section min-w-0 flex-1 text-foreground"
+          className={`type-section min-w-0 flex-1 ${empty ? 'text-muted' : 'text-foreground'}`}
         >
           <button
             ref={toggleRef}
@@ -167,6 +173,10 @@ function UpcomingTbaGroup({
       </div>
     </div>
   );
+}
+
+function UpcomingTbaEmpty() {
+  return <p className="mt-3 text-sm text-muted">Nothing to see here.</p>;
 }
 
 /**
@@ -279,11 +289,10 @@ export function UpcomingCalendarPage() {
   const hasMovies = tbaMovies.length > 0;
   const hasShows = tbaShows.length > 0;
   const hasPeople = tbaPeople.length > 0;
-  const hasTba = hasMovies || hasShows || hasPeople;
 
   if (status === 'signed_out') {
     return (
-      <div className="layout-content layout-shell-pad-top pb-16 text-left sm:pb-24">
+      <div className="layout-content pb-16 text-left sm:pb-24">
         <h1 className="type-page-lg text-foreground">Upcoming</h1>
         <p className="mt-6 text-muted">
           Sign in to see tracked releases.{' '}
@@ -296,7 +305,7 @@ export function UpcomingCalendarPage() {
   }
 
   return (
-    <div className="layout-content layout-shell-pad-top pb-16 text-left sm:pb-24">
+    <div className="layout-content pb-16 text-left sm:pb-24">
       <h1 className="type-page-lg text-foreground">Upcoming</h1>
       <div className="upcoming-monthbar">
         <button
@@ -420,86 +429,93 @@ export function UpcomingCalendarPage() {
             </p>
           ) : null}
 
-          {hasTba ? (
-            <section
-              className="upcoming-tba"
-              aria-labelledby="upcoming-tba-heading"
+          <section
+            className="upcoming-tba"
+            aria-labelledby="upcoming-tba-heading"
+          >
+            <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-border)] pb-2">
+              <h2
+                id="upcoming-tba-heading"
+                className="type-section text-foreground"
+              >
+                Date TBA
+              </h2>
+            </div>
+            <UpcomingTbaGroup
+              heading="Movies"
+              headingId="upcoming-tba-movies"
+              empty={!hasMovies}
             >
-              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-border)] pb-2">
-                <h2
-                  id="upcoming-tba-heading"
-                  className="type-section text-foreground"
-                >
-                  Date TBA
-                </h2>
-              </div>
               {hasMovies ? (
-                <UpcomingTbaGroup
-                  heading="Movies"
-                  headingId="upcoming-tba-movies"
+                <ul
+                  className="upcoming-tba-list upcoming-tba-columns"
+                  aria-labelledby="upcoming-tba-movies"
                 >
-                  <ul
-                    className="upcoming-tba-list upcoming-tba-columns"
-                    aria-labelledby="upcoming-tba-movies"
-                  >
-                    {tbaMovies.map((item) => (
-                      <UpcomingDayRow key={itemKey(item)} item={item} />
-                    ))}
-                  </ul>
-                </UpcomingTbaGroup>
-              ) : null}
+                  {tbaMovies.map((item) => (
+                    <UpcomingDayRow key={itemKey(item)} item={item} />
+                  ))}
+                </ul>
+              ) : (
+                <UpcomingTbaEmpty />
+              )}
+            </UpcomingTbaGroup>
+            <UpcomingTbaGroup
+              heading="Shows"
+              headingId="upcoming-tba-shows"
+              empty={!hasShows}
+            >
               {hasShows ? (
-                <UpcomingTbaGroup
-                  heading="Shows"
-                  headingId="upcoming-tba-shows"
+                <ul
+                  className="upcoming-tba-list upcoming-tba-columns"
+                  aria-labelledby="upcoming-tba-shows"
                 >
-                  <ul
-                    className="upcoming-tba-list upcoming-tba-columns"
-                    aria-labelledby="upcoming-tba-shows"
-                  >
-                    {tbaShows.map((item) => (
-                      <UpcomingDayRow key={itemKey(item)} item={item} />
-                    ))}
-                  </ul>
-                </UpcomingTbaGroup>
-              ) : null}
+                  {tbaShows.map((item) => (
+                    <UpcomingDayRow key={itemKey(item)} item={item} />
+                  ))}
+                </ul>
+              ) : (
+                <UpcomingTbaEmpty />
+              )}
+            </UpcomingTbaGroup>
+            <UpcomingTbaGroup
+              heading="People"
+              headingId="upcoming-people-heading"
+              empty={!hasPeople}
+            >
               {hasPeople ? (
-                <UpcomingTbaGroup
-                  heading="People"
-                  headingId="upcoming-people-heading"
+                <ul
+                  className="upcoming-tba-list upcoming-tba-columns"
+                  aria-labelledby="upcoming-people-heading"
                 >
-                  <ul
-                    className="upcoming-tba-list upcoming-tba-columns"
-                    aria-labelledby="upcoming-people-heading"
-                  >
-                    {tbaPeople.map((person) => (
-                      <li key={person.id}>
-                        <button
-                          type="button"
-                          className="upcoming-tba-row transition hover:opacity-90"
-                          onClick={() => {
-                            setPersonSheet(person);
-                          }}
-                        >
-                          <div className="upcoming-tba-art">
-                            <CatalogPoster
-                              url={person.profile_url}
-                              alt=""
-                              sizes="40px"
-                              emptyLabel="TBA"
-                            />
-                          </div>
-                          <p className="min-w-0 text-sm text-foreground">
-                            {person.name}
-                          </p>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </UpcomingTbaGroup>
-              ) : null}
-            </section>
-          ) : null}
+                  {tbaPeople.map((person) => (
+                    <li key={person.id}>
+                      <button
+                        type="button"
+                        className="upcoming-tba-row transition hover:opacity-90"
+                        onClick={() => {
+                          setPersonSheet(person);
+                        }}
+                      >
+                        <div className="upcoming-tba-art">
+                          <CatalogPoster
+                            url={person.profile_url}
+                            alt=""
+                            sizes="40px"
+                            emptyLabel="TBA"
+                          />
+                        </div>
+                        <p className="min-w-0 text-sm text-foreground">
+                          {person.name}
+                        </p>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <UpcomingTbaEmpty />
+              )}
+            </UpcomingTbaGroup>
+          </section>
         </>
       ) : null}
 

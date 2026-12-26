@@ -341,10 +341,13 @@
   }
 
   /*
-   * Navbar clearance — on mobile, same top offset as Library Watchlist for
-   * every authenticated / catalog page. Prefer `.layout-shell` on the shell;
-   * use `.layout-shell-pad-top` when pad lives on `.layout-content` (title,
-   * search, person). Guest landing / login / signup stay exempt.
+   * Navbar clearance — same top offset as Library Watchlist for every
+   * authenticated / catalog page, including home See all shelves and list
+   * detail. The first heading, title poster, and profile picture share
+   * that distance from the Aperture wordmark.
+   * Prefer `.layout-shell` on the shell; use `.layout-shell-pad-top` when
+   * pad lives on `.layout-content` (title, search, person). Never stack
+   * both classes. Guest landing / login / signup stay exempt.
    */
   .layout-shell {
     padding-block: var(--layout-shell-pad-y);
@@ -2405,6 +2408,10 @@
 
   .upcoming-tba-group {
     margin-top: 1.25rem;
+  }
+
+  .upcoming-tba-group.is-empty .upcoming-tba-toggle {
+    color: var(--color-muted);
   }
 
   .upcoming-tba-toggle {

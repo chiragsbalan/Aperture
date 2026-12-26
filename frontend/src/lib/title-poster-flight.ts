@@ -101,8 +101,12 @@ export function estimateDetailHeroRect(): Rect {
   const posterW = (sm ? 18 : 6.75) * rootFs;
   const posterH = posterW * 1.5;
   // Absolute header; content uses .layout-shell-pad-top. Poster top matches
-  // the heading on both mobile and desktop. Art sits on the left of the hero.
-  const top = (sm ? 7 : 6) * rootFs;
+  // the heading, profile picture, and library titles on both mobile and desktop.
+  const padToken = sm ? '--layout-shell-pad-top-at-sm' : '--layout-shell-pad-y';
+  const padRem = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue(padToken),
+  );
+  const top = (Number.isFinite(padRem) ? padRem : sm ? 6 : 4.75) * rootFs;
 
   // Prefer the real content column — geometric centering can be ~½ scrollbar
   // off from ``.layout-content`` even with clientWidth.

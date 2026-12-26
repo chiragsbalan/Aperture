@@ -2,7 +2,7 @@
 
 import { type ReactNode } from 'react';
 
-import { ListTitleWithVisibility } from '@/components/list-title-with-visibility';
+import { ListVisibilityMark } from '@/components/list-title-with-visibility';
 import { ShelfInfiniteScroll } from '@/components/shelf-infinite-scroll';
 import { PosterGridSkeleton } from '@/components/skeleton';
 import { TitleNavPoster } from '@/components/title-nav-poster';
@@ -19,13 +19,18 @@ export type { TitleShelfItem, TitleShelfStatus } from '@/lib/title-shelf';
 interface TitleShelfViewProps {
   title: string;
   description?: string | null;
-  /** When set, appends outline lock/globe via ``ListTitleWithVisibility``. */
+  /**
+   * Custom list detail: full wrapping title, then an icon row with the
+   * lock/globe mark. Other shelves omit this and keep a plain heading.
+   */
   visibility?: ListVisibility;
   emptyMessage: string;
   status: TitleShelfStatus;
   errorMessage?: string;
-  /** Owner chrome (edit / settings) aligned with the title. */
+  /** Owner chrome on the left of the icon row (Edit / Done). */
   headerActions?: ReactNode;
+  /** Owner chrome on the right of the icon row (list settings). */
+  headerActionsEnd?: ReactNode;
   items?: TitleShelfItem[];
   /**
    * Authoritative collection size. Empty UI when ``total === 0`` (not when the
@@ -58,6 +63,7 @@ export function TitleShelfView({
   status,
   errorMessage,
   headerActions,
+  headerActionsEnd,
   items = [],
   total,
   hasMore = false,
@@ -82,25 +88,39 @@ export function TitleShelfView({
 
   return (
     <div className="layout-content motion-fade-rise text-left">
-      <div className="page-head page-head-rule flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="type-page-lg text-foreground">
-            {visibility != null ? (
-              <ListTitleWithVisibility title={title} visibility={visibility} />
-            ) : (
-              title
-            )}
-          </h1>
+      {visibility != null ? (
+        <div className="page-head page-head-rule">
+          <h1 className="type-page-lg break-words text-foreground">{title}</h1>
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1">
+              <ListVisibilityMark visibility={visibility} />
+              {headerActions}
+            </div>
+            {headerActionsEnd != null ? (
+              <div className="flex shrink-0 items-center gap-1">
+                {headerActionsEnd}
+              </div>
+            ) : null}
+          </div>
           {description ? (
             <p className="mt-2 text-sm text-muted">{description}</p>
           ) : null}
         </div>
-        {headerActions != null ? (
-          <div className="flex shrink-0 items-center gap-1">
-            {headerActions}
+      ) : (
+        <div className="page-head page-head-rule flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="type-page-lg text-foreground">{title}</h1>
+            {description ? (
+              <p className="mt-2 text-sm text-muted">{description}</p>
+            ) : null}
           </div>
-        ) : null}
-      </div>
+          {headerActions != null ? (
+            <div className="flex shrink-0 items-center gap-1">
+              {headerActions}
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {belowHeader}
 
