@@ -542,35 +542,58 @@ export async function fetchNowInTheatres(limit = 12): Promise<TopMovie[]> {
  */
 export const fetchFeaturedPosterUrl = cache(
   async (): Promise<string | null> => {
-    let base: string;
-    try {
-      base = upstreamApiBaseUrl();
-    } catch {
-      return null;
+    const featured = await fetchPublicPosterUrl(
+      '/api/v1/catalog/now-in-theatres?limit=6',
+      (body) => (body as NowInTheatresResponse).movies,
+    );
+    if (featured != null) {
+      return featured;
     }
-    try {
-      const res = await fetch(
-        `${base}/api/v1/catalog/now-in-theatres?limit=1`,
-        {
-          ...(process.env.NODE_ENV === 'development'
-            ? { cache: 'no-store' as const }
-            : { next: { revalidate: 60 } }),
-          headers: catalogAcceptHeaders(),
-          signal: AbortSignal.timeout(CATALOG_FETCH_TIMEOUT_MS),
-        },
-      );
-      if (!res.ok) {
-        await res.text().catch(() => undefined);
-        return null;
-      }
-      const data = (await res.json()) as NowInTheatresResponse;
-      const featured = (data.movies ?? []).find(isHomeRailTitle);
-      return featured?.poster_url ?? null;
-    } catch {
-      return null;
+    const landing = await fetchLandingPosterUrls();
+    if (landing[0] != null) {
+      return landing[0];
     }
+    return fetchPublicPosterUrl(
+      '/api/v1/catalog/top-movies?limit=6',
+      (body) => (body as TopMoviesResponse).movies,
+    );
   },
 );
+
+async function fetchPublicPosterUrl(
+  path: string,
+  pick: (body: unknown) => TopMovie[] | undefined,
+): Promise<string | null> {
+  let base: string;
+  try {
+    base = upstreamApiBaseUrl();
+  } catch {
+    return null;
+  }
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetch(`${base}${path}`, {
+        ...(process.env.NODE_ENV === 'development'
+          ? { cache: 'no-store' as const }
+          : { next: { revalidate: 60 } }),
+        headers: catalogAcceptHeaders(),
+        signal: AbortSignal.timeout(CATALOG_FETCH_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        await res.text().catch(() => undefined);
+        continue;
+      }
+      const data: unknown = await res.json();
+      const featured = (pick(data) ?? []).find(isHomeRailTitle);
+      if (featured?.poster_url) {
+        return featured.poster_url;
+      }
+    } catch {
+      // Retry once: a single timeout should not blank the page field.
+    }
+  }
+  return null;
+}
 
 export interface HomeRailsResult {
   inTheatres: TopMovie[];

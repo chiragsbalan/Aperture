@@ -7,10 +7,10 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useScrollFadeX } from '@/lib/scroll-fade';
 
 const LINKS = [
+  { href: '/library/diary', label: 'Diary' },
   { href: '/library/watchlist', label: 'Watchlist' },
   { href: '/library/favorites', label: 'Favorites' },
   { href: '/library/lists', label: 'Lists' },
-  { href: '/library/diary', label: 'Diary' },
 ] as const;
 
 export function LibraryNav() {

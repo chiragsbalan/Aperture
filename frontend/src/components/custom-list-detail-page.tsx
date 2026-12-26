@@ -365,40 +365,36 @@ export function CustomListDetailPage({ listId }: { listId: string }) {
             void handleLoadMore();
           }}
           headerActions={
+            ready?.isOwner && ready.total > 0 ? (
+              <button
+                type="button"
+                aria-label={editingItems ? 'Done' : 'Edit'}
+                aria-pressed={editingItems}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
+                onClick={() => {
+                  setEditingItems((value) => !value);
+                }}
+              >
+                {editingItems ? <CheckOutlineIcon /> : <PencilOutlineIcon />}
+              </button>
+            ) : undefined
+          }
+          headerActionsEnd={
             ready?.isOwner ? (
-              <>
-                {ready.total > 0 ? (
-                  <button
-                    type="button"
-                    aria-label={editingItems ? 'Done' : 'Edit'}
-                    aria-pressed={editingItems}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
-                    onClick={() => {
-                      setEditingItems((value) => !value);
-                    }}
-                  >
-                    {editingItems ? (
-                      <CheckOutlineIcon />
-                    ) : (
-                      <PencilOutlineIcon />
-                    )}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  aria-label="List settings"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
-                  onClick={() => {
-                    setEditTitle(ready.list.title);
-                    setEditDescription(ready.list.description ?? '');
-                    setEditVisibility(ready.list.visibility);
-                    setSheet('edit');
-                    setSheetOpen(true);
-                  }}
-                >
-                  <SettingsOutlineIcon />
-                </button>
-              </>
+              <button
+                type="button"
+                aria-label="List settings"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] text-muted transition hover:bg-[var(--color-accent-soft)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]"
+                onClick={() => {
+                  setEditTitle(ready.list.title);
+                  setEditDescription(ready.list.description ?? '');
+                  setEditVisibility(ready.list.visibility);
+                  setSheet('edit');
+                  setSheetOpen(true);
+                }}
+              >
+                <SettingsOutlineIcon />
+              </button>
             ) : undefined
           }
           belowHeader={

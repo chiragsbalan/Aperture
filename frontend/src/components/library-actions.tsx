@@ -440,7 +440,7 @@ export function LibraryActions({
   }
 
   function openLogWatch() {
-    if (libraryType == null) {
+    if (libraryType == null || authState !== 'signed_in') {
       return;
     }
     const draft = readLogWatchDraft(libraryType, contentId);
@@ -603,15 +603,16 @@ export function LibraryActions({
           <span className="sr-only">Loading library actions…</span>
         ) : null}
         <ActionIconButton
-          label="Log watch"
+          label={signedOut ? 'Log in to log a watch' : 'Log watch'}
           tone="log"
           active={watchLogged}
-          hasPopup="dialog"
-          expanded={logDialogOpen}
+          hasPopup={signedOut ? undefined : 'dialog'}
+          expanded={signedOut ? undefined : logDialogOpen}
           busy={membershipLoading || pending === 'diary'}
-          disabled={controlsDisabled}
-          onClick={openLogWatch}
-          onIntent={prefetchLibrarySheets}
+          disabled={signedOut ? false : controlsDisabled}
+          href={signedOut ? loginHref : undefined}
+          onClick={signedOut ? undefined : openLogWatch}
+          onIntent={signedOut ? undefined : prefetchLibrarySheets}
         >
           <LoggedIcon filled={watchLogged} />
         </ActionIconButton>

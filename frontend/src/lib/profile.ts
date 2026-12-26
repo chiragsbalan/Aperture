@@ -56,11 +56,11 @@ export interface FollowPeoplePage {
   next_after_id?: string | null;
 }
 
-/** Diary is the profile wall (index). Tab order matches Library, then extras. */
+/** Diary is the profile wall (index) and the first tab. */
 export const PROFILE_TABS = [
+  { slug: '', label: 'Diary' },
   { slug: 'watchlist', label: 'Watchlist' },
   { slug: 'lists', label: 'Lists' },
-  { slug: '', label: 'Diary' },
   { slug: 'reviews', label: 'Reviews' },
   { slug: 'activity', label: 'Activity' },
 ] as const;
