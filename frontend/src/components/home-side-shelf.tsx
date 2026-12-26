@@ -311,11 +311,9 @@ export function HomeDiaryShelf({
 export function HomeUpcomingShelf({
   items,
   failed = false,
-  degraded = false,
 }: {
   items: UpcomingItem[];
   failed?: boolean;
-  degraded?: boolean;
 }) {
   const { shelfRef, visibleCount } = useShelfVisibleCount(
     '.home-side-diary-row',
@@ -338,11 +336,6 @@ export function HomeUpcomingShelf({
         </p>
       ) : items.length > 0 ? (
         <>
-          {degraded ? (
-            <p className="home-side-shelf-empty">
-              Some release dates may be incomplete.
-            </p>
-          ) : null}
           <ul className="home-side-diary-list" inert={measuring}>
             {items.map((item, index) => {
               const titleLabel = item.episode
@@ -394,14 +387,7 @@ export function HomeUpcomingShelf({
           <ShelfSeeMore href="/upcoming" label="Upcoming releases" />
         </>
       ) : (
-        <>
-          {degraded ? (
-            <p className="home-side-shelf-empty">
-              Some release dates may be incomplete.
-            </p>
-          ) : null}
-          <p className="home-side-shelf-empty">Nothing tracked yet.</p>
-        </>
+        <p className="home-side-shelf-empty">Nothing tracked yet.</p>
       )}
     </aside>
   );

@@ -23,7 +23,10 @@ export interface ReviewComment {
   reply_count: number;
   reply_to: CommentReplyTo | null;
   mentions: CommentMention[];
+  parent_id: string | null;
 }
+
+export type ReviewCommentDetail = ReviewComment;
 
 export interface CommentWindow {
   items: ReviewComment[];
@@ -79,7 +82,7 @@ function commentsUrl(
 
 async function fetchCommentWindow(
   url: string,
-  params: { afterId?: string; limit?: number },
+  params: { afterId?: string; limit?: number; flat?: boolean },
   fallback: string,
 ): Promise<{ ok: true; data: CommentWindow } | ApiError> {
   const search = new URLSearchParams({
@@ -87,6 +90,9 @@ async function fetchCommentWindow(
   });
   if (params.afterId != null && params.afterId !== '') {
     search.set('after_id', params.afterId);
+  }
+  if (params.flat === true) {
+    search.set('flat', 'true');
   }
   const res = await fetch(`${url}?${search.toString()}`, { cache: 'no-store' });
   if (!res.ok) {
@@ -99,13 +105,30 @@ export async function fetchReviewComments(
   kind: LibraryContentType,
   contentId: string,
   entryId: string,
-  params: { afterId?: string; limit?: number } = {},
+  params: { afterId?: string; limit?: number; flat?: boolean } = {},
 ): Promise<{ ok: true; data: CommentWindow } | ApiError> {
   return fetchCommentWindow(
     commentsUrl(kind, contentId, entryId),
     params,
     'Could not load comments.',
   );
+}
+
+export async function fetchReviewComment(
+  kind: LibraryContentType,
+  contentId: string,
+  entryId: string,
+  commentId: string,
+): Promise<{ ok: true; comment: ReviewCommentDetail } | ApiError> {
+  const path = catalogPath(kind);
+  const res = await fetch(
+    `/api/proxy/api/v1/${path}/${encodeURIComponent(contentId)}/reviews/${encodeURIComponent(entryId)}/comments/${encodeURIComponent(commentId)}`,
+    { cache: 'no-store' },
+  );
+  if (!res.ok) {
+    return parseApiError(res, 'Could not load this comment.');
+  }
+  return { ok: true, comment: (await res.json()) as ReviewCommentDetail };
 }
 
 export async function fetchReviewCommentReplies(

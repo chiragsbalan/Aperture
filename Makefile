@@ -45,7 +45,12 @@ test:
 	cd backend && uv run pytest -m 'not integration'
 
 test-integration:
-	cd backend && uv run pytest -m integration
+	@if [ -x /usr/local/sbin/aperture-branch-env.py ]; then \
+	  python3 /usr/local/sbin/aperture-branch-env.py ensure-test-db; \
+	  cd backend && DATABASE_URL=postgresql+asyncpg://aperture:aperture@localhost:5432/aperture_test REDIS_URL=redis://127.0.0.1:6379/15 uv run pytest -m integration; \
+	else \
+	  cd backend && uv run pytest -m integration; \
+	fi
 
 frontend-build:
 	cd frontend && API_URL=http://localhost:8000 NEXT_PUBLIC_API_URL=http://localhost:8000 pnpm build

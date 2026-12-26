@@ -42,7 +42,10 @@ export function TitleDetailLoading({
   const armed = shareId != null ? getArmedTitlePosterMorph(shareId) : null;
 
   return (
-    <div className="shell-atmosphere relative min-h-dvh overflow-x-hidden">
+    <div
+      data-title-atmosphere=""
+      className="shell-atmosphere relative min-h-dvh overflow-x-hidden"
+    >
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

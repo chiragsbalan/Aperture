@@ -795,8 +795,9 @@ async def count_review_comments(
     *,
     watch_entry_id: uuid.UUID,
     parent_id: uuid.UUID | None,
+    flat: bool = False,
 ) -> int:
-    """Count live-author comments at one thread level."""
+    """Count live-author comments at one thread level, or the whole review."""
     stmt = (
         select(func.count())
         .select_from(ReviewComment)
@@ -807,10 +808,11 @@ async def count_review_comments(
             User.username.is_not(None),
         )
     )
-    if parent_id is None:
-        stmt = stmt.where(ReviewComment.parent_id.is_(None))
-    else:
-        stmt = stmt.where(ReviewComment.parent_id == parent_id)
+    if not flat:
+        if parent_id is None:
+            stmt = stmt.where(ReviewComment.parent_id.is_(None))
+        else:
+            stmt = stmt.where(ReviewComment.parent_id == parent_id)
     result = await session.execute(stmt)
     return int(result.scalar_one())
 
@@ -822,6 +824,7 @@ async def list_review_comment_window(
     parent_id: uuid.UUID | None,
     after_id: uuid.UUID | None,
     limit: int,
+    flat: bool = False,
 ) -> list[ReviewComment]:
     """Oldest-first keyset window of live-author comments."""
     stmt = (
@@ -835,10 +838,11 @@ async def list_review_comment_window(
         .order_by(ReviewComment.created_at.asc(), ReviewComment.id.asc())
         .limit(limit)
     )
-    if parent_id is None:
-        stmt = stmt.where(ReviewComment.parent_id.is_(None))
-    else:
-        stmt = stmt.where(ReviewComment.parent_id == parent_id)
+    if not flat:
+        if parent_id is None:
+            stmt = stmt.where(ReviewComment.parent_id.is_(None))
+        else:
+            stmt = stmt.where(ReviewComment.parent_id == parent_id)
     if after_id is not None:
         cursor_created = (
             select(ReviewComment.created_at)

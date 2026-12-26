@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { CollectionSheet } from '@/components/collection-sheet';
 import { FollowButton } from '@/components/follow-button';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import { ProfileNav } from '@/components/profile-nav';
@@ -25,6 +26,8 @@ import { ProfileHeaderSkeleton } from '@/components/skeleton';
 import {
   apiErrorMessage,
   PROFILE_COLLECTIONS,
+  profileOutboundLinks,
+  type ProfileOutboundLink,
   type PublicProfile,
 } from '@/lib/profile';
 
@@ -45,6 +48,76 @@ interface ProfileOwnerContextValue {
 const ProfileOwnerContext = createContext<ProfileOwnerContextValue | null>(
   null,
 );
+
+const PROFILE_LINK_CLASS =
+  'text-[var(--color-accent)] underline-offset-2 hover:underline';
+
+function ProfileLinks({
+  links,
+  sheetOpen,
+  onOpenSheet,
+  onCloseSheet,
+}: {
+  links: ProfileOutboundLink[];
+  sheetOpen: boolean;
+  onOpenSheet: () => void;
+  onCloseSheet: () => void;
+}) {
+  const first = links[0];
+  if (first == null) {
+    return null;
+  }
+  if (links.length === 1) {
+    return (
+      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <li>
+          <a
+            href={first.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={PROFILE_LINK_CLASS}
+          >
+            {first.label}
+          </a>
+        </li>
+      </ul>
+    );
+  }
+  return (
+    <>
+      <p className="text-sm">
+        <button
+          type="button"
+          className={PROFILE_LINK_CLASS}
+          onClick={onOpenSheet}
+        >
+          {first.label} + {links.length - 1}
+        </button>
+      </p>
+      <CollectionSheet
+        open={sheetOpen}
+        title="Links"
+        hideHeader
+        onClose={onCloseSheet}
+      >
+        <ul className="divide-y divide-[var(--color-border)]">
+          {links.map((link) => (
+            <li key={`${link.label}-${link.url}`}>
+              <a
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`block py-4 text-sm ${PROFILE_LINK_CLASS}`}
+              >
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </CollectionSheet>
+    </>
+  );
+}
 
 /** True when the signed-in viewer owns the profile shell currently shown. */
 export function useProfileIsOwner(): boolean {
@@ -70,6 +143,7 @@ export function PublicProfileView({
   const [peopleSheetCollection, setPeopleSheetCollection] =
     useState<PeopleCollection>('followers');
   const [watchedSheetOpen, setWatchedSheetOpen] = useState(false);
+  const [linksSheetOpen, setLinksSheetOpen] = useState(false);
   const identityRef = useRef<HTMLDivElement>(null);
   const [avatarSize, setAvatarSize] = useState<number | null>(null);
 
@@ -265,34 +339,16 @@ export function PublicProfileView({
           ) : (
             <p className="text-sm text-muted">No bio yet.</p>
           )}
-          {(profile.website_url || profile.links.length > 0) && (
-            <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-              {profile.website_url ? (
-                <li>
-                  <a
-                    href={profile.website_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[var(--color-accent)] underline-offset-2 hover:underline"
-                  >
-                    Website
-                  </a>
-                </li>
-              ) : null}
-              {profile.links.map((link) => (
-                <li key={`${link.label}-${link.url}`}>
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[var(--color-accent)] underline-offset-2 hover:underline"
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
+          <ProfileLinks
+            links={profileOutboundLinks(profile)}
+            sheetOpen={linksSheetOpen}
+            onOpenSheet={() => {
+              setLinksSheetOpen(true);
+            }}
+            onCloseSheet={() => {
+              setLinksSheetOpen(false);
+            }}
+          />
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             {watchedCount != null ? (
               <div>

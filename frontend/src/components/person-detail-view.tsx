@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '@/components/auth-provider';
 import { CatalogPoster } from '@/components/catalog-poster';
-import { CatalogTrackButton } from '@/components/catalog-track-button';
 import { FormSelect } from '@/components/form-select';
+import { PersonFollowButton } from '@/components/person-follow-button';
 import { PersonFilmographyTimeline } from '@/components/person-filmography-timeline';
 import { PersonKnownFor } from '@/components/person-known-for';
 import { ShelfInfiniteScroll } from '@/components/shelf-infinite-scroll';
@@ -158,7 +158,13 @@ export function PersonDetailView({ person }: { person: PersonDetail }) {
           />
         </div>
         <div className="motion-fade-rise catalog-detail-hero-heading">
-          <h1 className="type-title-person text-foreground">{person.name}</h1>
+          <h1 className="type-title-person min-w-0 text-foreground">
+            {person.name}
+          </h1>
+          {/* Pull the 44px hit target so the glyph lines up with the name. */}
+          <div className="-ml-1.5 mt-1 sm:-ml-1 sm:mt-1.5">
+            <PersonFollowButton personId={person.id} />
+          </div>
           {hasFacts ? (
             <TitleMetaStack>
               {person.known_for_department ? (
@@ -216,9 +222,6 @@ export function PersonDetailView({ person }: { person: PersonDetail }) {
             </p>
           )}
           <hr className="title-actions-rule" />
-          <div className="mt-4">
-            <CatalogTrackButton type="person" id={person.id} />
-          </div>
           <PersonKnownFor items={person.known_for} />
           {filtered.length > 0 ? (
             <section className="mt-8 w-full text-left sm:mt-10">

@@ -46,6 +46,8 @@ interface CollectionSheetProps {
   children: ReactNode;
   /** Pinned below the scroll body (comment composer, sticky actions). */
   footer?: ReactNode;
+  /** Keep the title for assistive tech and omit the visible header. */
+  hideHeader?: boolean;
 }
 
 /**
@@ -62,6 +64,7 @@ export function CollectionSheet({
   onDismiss,
   children,
   footer,
+  hideHeader = false,
 }: CollectionSheetProps) {
   const dialogId = useId();
   const titleId = useId();
@@ -236,25 +239,29 @@ export function CollectionSheet({
         id={dialogId}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={hideHeader ? undefined : titleId}
+        aria-label={hideHeader ? title : undefined}
         tabIndex={-1}
         className={[
           'collection-sheet-panel overlay-surface overlay-panel-motion relative z-[1] w-full max-w-md overflow-hidden outline-none',
           footer != null ? 'has-footer' : '',
+          hideHeader ? 'has-hidden-header' : '',
           leaving ? 'is-leaving' : '',
         ]
           .filter(Boolean)
           .join(' ')}
         onAnimationEnd={onPanelAnimationEnd}
       >
-        <header className="overlay-header-rule flex items-center px-4 py-3">
-          <h1
-            id={titleId}
-            className="type-section min-w-0 truncate text-foreground"
-          >
-            {title}
-          </h1>
-        </header>
+        {hideHeader ? null : (
+          <header className="overlay-header-rule flex items-center px-4 py-3">
+            <h1
+              id={titleId}
+              className="type-section min-w-0 truncate text-foreground"
+            >
+              {title}
+            </h1>
+          </header>
+        )}
         <div
           ref={bodyHostRef}
           className="scroll-fade-y-host collection-sheet-body"

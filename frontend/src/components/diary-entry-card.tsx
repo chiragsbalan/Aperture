@@ -17,8 +17,8 @@ interface DiaryEntryCardProps {
 }
 
 /**
- * Diary watch: poster with date and optional stars on the first line, then a
- * clamped review.
+ * Diary watch: poster with title, then date and optional stars, then a
+ * clamped review when one exists.
  */
 export function DiaryEntryCard({
   entry,
@@ -35,7 +35,13 @@ export function DiaryEntryCard({
 
   const meta = (
     <>
-      <div className="flex items-center gap-2">
+      <p className="diary-entry-card-title truncate text-sm text-foreground">
+        {entry.content.title}
+        {entry.content.year != null ? (
+          <span className="text-muted"> ({entry.content.year})</span>
+        ) : null}
+      </p>
+      <div className="mt-1 flex items-center gap-2">
         <time dateTime={entry.watched_at} className="block text-xs text-muted">
           {dayLabel}
         </time>
@@ -49,11 +55,7 @@ export function DiaryEntryCard({
         <p className="diary-entry-card-review mt-1 text-sm text-foreground">
           {entry.note}
         </p>
-      ) : (
-        <p className="diary-entry-card-review mt-1 text-sm text-muted">
-          {entry.content.title}
-        </p>
-      )}
+      ) : null}
     </>
   );
 

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 
 import { LibraryActions } from '@/components/library-actions';
 import { RecordTitlePosterHero } from '@/components/record-title-poster-hero';
@@ -150,6 +150,7 @@ function TitleDetailShell({
   contentId,
   contentType,
   status,
+  releaseDate,
   cast,
   crew,
   extras,
@@ -166,6 +167,7 @@ function TitleDetailShell({
   contentId: string;
   contentType: 'movie' | 'tv_show';
   status: string | null;
+  releaseDate: string | null;
   cast: CreditPersonRef[];
   crew: CreditPersonRef[];
   extras: TitleExtras;
@@ -241,7 +243,12 @@ function TitleDetailShell({
                 </p>
               )}
               <hr className="title-actions-rule" />
-              <LibraryActions contentType={contentType} contentId={contentId} />
+              <LibraryActions
+                contentType={contentType}
+                contentId={contentId}
+                releaseDate={releaseDate}
+                status={status}
+              />
               <TitleMetaTabs
                 cast={cast}
                 crew={crew}
@@ -258,12 +265,14 @@ function TitleDetailShell({
                   title={title}
                 />
               </div>
-              <TitleRelatedTabs
-                items={extras.similar ?? []}
-                kind={contentType === 'tv_show' ? 'tv_show' : 'movie'}
-                contentId={contentId}
-                contentType={contentType}
-              />
+              <Suspense fallback={null}>
+                <TitleRelatedTabs
+                  items={extras.similar ?? []}
+                  kind={contentType === 'tv_show' ? 'tv_show' : 'movie'}
+                  contentId={contentId}
+                  contentType={contentType}
+                />
+              </Suspense>
             </div>
           </div>
         </article>
@@ -285,6 +294,7 @@ export function MovieDetailView({ movie }: { movie: MovieDetail }) {
       contentId={movie.id}
       contentType="movie"
       status={movie.status}
+      releaseDate={movie.release_date}
       cast={movie.cast}
       crew={movie.crew}
       extras={movie.extras}
@@ -344,6 +354,7 @@ export function TvDetailView({ show }: { show: TvDetail }) {
       contentId={show.id}
       contentType="tv_show"
       status={show.status}
+      releaseDate={show.first_air_date}
       cast={show.cast}
       crew={show.crew}
       extras={show.extras}

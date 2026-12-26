@@ -423,6 +423,9 @@ def test_commented_card_omits_body_text(
     assert 'comment_excerpt' not in card
     assert 'note' not in card
     assert 'Secret guest-readable leak.' not in guest.text
+    assert card['comment_id'] == comment.json()['id']
+    assert card['comment_parent_id'] is None
+    assert card['review_entry_id'] == entry_id
 
 
 @pytest.mark.integration

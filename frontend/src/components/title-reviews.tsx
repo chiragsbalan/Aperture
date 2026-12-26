@@ -22,10 +22,14 @@ import {
 export function TitleReviews({
   contentType,
   contentId,
+  focusReviewId = null,
+  focusCommentId = null,
   onMetaChange,
 }: {
   contentType: string;
   contentId: string;
+  focusReviewId?: string | null;
+  focusCommentId?: string | null;
   onMetaChange?: (meta: { total: number; ready: boolean }) => void;
 }) {
   const { status: sessionStatus, me } = useAuth();
@@ -69,7 +73,25 @@ export function TitleReviews({
         setError(result.error);
         return;
       }
-      setItems(result.data.items);
+      let nextItems = result.data.items;
+      if (
+        focusReviewId != null &&
+        focusReviewId !== '' &&
+        !nextItems.some((row) => row.id === focusReviewId)
+      ) {
+        const focused = await fetchTitleReview(
+          kind as NonNullable<typeof kind>,
+          contentId,
+          focusReviewId,
+        );
+        if (focused.ok) {
+          nextItems = [focused.review, ...nextItems];
+        }
+      }
+      if (cancelled) {
+        return;
+      }
+      setItems(nextItems);
       setTotal(result.data.total);
       setStatus('ready');
     }
@@ -84,7 +106,7 @@ export function TitleReviews({
       cancelled = true;
       window.removeEventListener(DIARY_LOGGED_CHANGED_EVENT, onDiaryChanged);
     };
-  }, [kind, contentId, sessionStatus]);
+  }, [kind, contentId, sessionStatus, focusReviewId]);
 
   const reviewsReady = status === 'ready';
 
@@ -97,6 +119,26 @@ export function TitleReviews({
       ready: reviewsReady,
     });
   }, [onMetaChange, total, reviewsReady]);
+
+  const inlineItems = (() => {
+    if (focusReviewId == null || focusReviewId === '') {
+      return items.slice(0, TITLE_REVIEWS_INLINE_LIMIT);
+    }
+    const focused = items.find((row) => row.id === focusReviewId);
+    if (focused == null) {
+      return items.slice(0, TITLE_REVIEWS_INLINE_LIMIT);
+    }
+    const rest = items.filter((row) => row.id !== focusReviewId);
+    return [focused, ...rest].slice(0, TITLE_REVIEWS_INLINE_LIMIT);
+  })();
+
+  useEffect(() => {
+    if (status !== 'ready' || focusReviewId == null || focusReviewId === '') {
+      return;
+    }
+    const node = document.getElementById(`review-${focusReviewId}`);
+    node?.scrollIntoView({ block: 'center' });
+  }, [status, focusReviewId, inlineItems.length]);
 
   if (kind == null) {
     return null;
@@ -127,8 +169,6 @@ export function TitleReviews({
     }
     setItems((current) => mergeReview(current, result.review));
   }
-
-  const inlineItems = items.slice(0, TITLE_REVIEWS_INLINE_LIMIT);
 
   return (
     <div>
@@ -161,6 +201,10 @@ export function TitleReviews({
                 votePending={votePendingId === review.id}
                 titleKind={titleKind}
                 contentId={contentId}
+                focusCommentId={
+                  review.id === focusReviewId ? focusCommentId : null
+                }
+                focusReview={review.id === focusReviewId}
                 onReveal={(id) => {
                   void handleReveal(id);
                 }}

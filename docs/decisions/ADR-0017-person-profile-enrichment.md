@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-09
+- **Amended:** 2026-12-26 — Upcoming `credit_titles` keep one principal role per title. Credits on that title rank by generic strength: directing, creating, principal acting, principal writing, principal producing, minor acting, department heads, other crew, then assistant jobs. Known-for is only a tiebreaker. Cache key `meta:person:enrich:v9`.
 - **Amended:** 2026-09-14 — Known for ranks principal roles before guest appearances (popularity within each tier). Acting fills from acted titles first. Cache keys `meta:person:v7` and `meta:person:enrich:v6`.
 - **Related:** [ADR-0004](ADR-0004-content-identity.md); [ADR-0006](ADR-0006-redis-search-staging.md); [ADR-0011](ADR-0011-title-poster-morph.md); [ADR-0013](ADR-0013-lean-catalog-option-b.md); PLAN.md P2
 - **Implements in:** `feature/person-profile-pages`
@@ -65,7 +66,7 @@ Drop `adult` rows and episode-level credits (keep movie/TV show-level only). Ded
 | Key | Purpose | TTL |
 |---|---|---|
 | `meta:person:v7:{uuid}` | Assembled PersonDetail | `metadata_cache_ttl_seconds` (default 600s) |
-| `meta:person:enrich:v6:{uuid}` | Enrich section JSON | `metadata_enrichment_cache_ttl_seconds` (default 6h) |
+| `meta:person:enrich:v9:{uuid}` | Enrich section JSON | `metadata_enrichment_cache_ttl_seconds` (default 6h) |
 | Same enrich key + `{"_neg": true}` | Skip live TMDb retry | `metadata_enrichment_negative_cache_ttl_seconds` (default 60s) |
 | `meta:person:enrich:lock:{uuid}` | Distributed enrich lock | Short (seconds); leader deletes on completion |
 

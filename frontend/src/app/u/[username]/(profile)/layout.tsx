@@ -15,7 +15,7 @@ export default async function ProfileShellLayout({
   const { username } = await params;
 
   return (
-    <div className="layout-shell light-leak relative flex min-h-dvh flex-col">
+    <div className="layout-shell relative flex min-h-dvh flex-col">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

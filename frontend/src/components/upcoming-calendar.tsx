@@ -1,41 +1,30 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { CatalogPoster } from '@/components/catalog-poster';
 import { CollectionSheet } from '@/components/collection-sheet';
 import { LoadingEllipsis } from '@/components/skeleton';
 import { UpcomingItemLink } from '@/components/upcoming-item-link';
-import { MOTION_DURATION_MED_MS } from '@/lib/motion';
+import { UpcomingMonthDial } from '@/components/upcoming-month-dial';
 import {
   buildUpcomingMonthCells,
   fetchUpcomingCalendar,
   formatUpcomingDayLabel,
   formatUpcomingMonthLabel,
-  upcomingMonthHasItems,
-  upcomingPickerYears,
+  upcomingDialYears,
+  upcomingPersonCreditLine,
+  upcomingTbaMovies,
+  upcomingTbaShows,
   utcTodayParts,
   UPCOMING_TRACKS_CHANGED_EVENT,
   type UpcomingCalendar,
   type UpcomingItem,
+  type UpcomingPerson,
 } from '@/lib/upcoming';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 function itemKey(item: UpcomingItem): string {
   if (item.id != null) {
@@ -58,70 +47,25 @@ function UpcomingPoster({ item }: { item: UpcomingItem }) {
   );
 }
 
-function UpcomingYearGrid({
-  years,
-  selectedYear,
-  onPick,
+function UpcomingDayRow({
+  item,
+  showDate = false,
+  showCredit = true,
 }: {
-  years: number[];
-  selectedYear: number;
-  onPick: (year: number) => void;
+  item: UpcomingItem;
+  showDate?: boolean;
+  showCredit?: boolean;
 }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [fadeEnd, setFadeEnd] = useState(true);
-
-  useLayoutEffect(() => {
-    const scroller = scrollerRef.current;
-    if (scroller == null) {
-      return;
-    }
-    function syncFade() {
-      const node = scrollerRef.current;
-      if (node == null) {
-        return;
-      }
-      const remaining = node.scrollHeight - node.clientHeight - node.scrollTop;
-      setFadeEnd(remaining > 1);
-    }
-    syncFade();
-    scroller.addEventListener('scroll', syncFade, { passive: true });
-    const observer = new ResizeObserver(syncFade);
-    observer.observe(scroller);
-    return () => {
-      scroller.removeEventListener('scroll', syncFade);
-      observer.disconnect();
-    };
-  }, [years]);
-
-  return (
-    <div
-      ref={scrollerRef}
-      className={`upcoming-year-scroll${fadeEnd ? ' is-fade-end' : ''}`}
-    >
-      <div className="upcoming-month-grid">
-        {years.map((choice) => {
-          const selected = choice === selectedYear;
-          return (
-            <button
-              key={choice}
-              type="button"
-              className={`btn upcoming-month-choice${selected ? ' is-selected' : ''}`}
-              aria-pressed={selected}
-              onClick={() => {
-                onPick(choice);
-              }}
-            >
-              {choice}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function UpcomingDayRow({ item }: { item: UpcomingItem }) {
-  const label = item.episode ? `${item.title} ${item.episode}` : item.title;
+  const credit = showCredit ? upcomingPersonCreditLine(item) : null;
+  const dateLabel =
+    showDate && item.date != null && item.date !== ''
+      ? formatUpcomingDayLabel(item.date)
+      : showDate
+        ? 'Date TBA'
+        : null;
+  const label = [item.title, credit, item.episode, dateLabel]
+    .filter((part) => part != null && part !== '')
+    .join(', ');
   return (
     <li>
       <UpcomingItemLink
@@ -133,12 +77,35 @@ function UpcomingDayRow({ item }: { item: UpcomingItem }) {
       >
         <div className="min-w-0">
           <p className="text-sm text-foreground">{item.title}</p>
+          {credit ? <p className="text-xs text-muted">{credit}</p> : null}
           {item.episode ? (
             <p className="text-xs text-muted">{item.episode}</p>
           ) : null}
+          {dateLabel ? <p className="text-xs text-muted">{dateLabel}</p> : null}
         </div>
       </UpcomingItemLink>
     </li>
+  );
+}
+
+function UpcomingTbaGroup({
+  heading,
+  headingId,
+  children,
+}: {
+  heading: string;
+  headingId: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="upcoming-tba-group">
+      <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-border)] pb-2">
+        <h3 id={headingId} className="type-section text-foreground">
+          {heading}
+        </h3>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -151,9 +118,7 @@ export function UpcomingCalendarPage() {
   const [month, setMonth] = useState(today.month);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(today.year);
-  const [pickerStep, setPickerStep] = useState<'year' | 'month'>('year');
-  const [pickerSliding, setPickerSliding] = useState(false);
-  const pickerSlideTimerRef = useRef<number | null>(null);
+  const [pickerMonth, setPickerMonth] = useState(today.month);
   const [status, setStatus] = useState<
     'loading' | 'ready' | 'signed_out' | 'error'
   >('loading');
@@ -163,38 +128,8 @@ export function UpcomingCalendarPage() {
     iso: string;
     items: UpcomingItem[];
   } | null>(null);
+  const [personSheet, setPersonSheet] = useState<UpcomingPerson | null>(null);
   const didAutoJump = useRef(false);
-
-  useEffect(() => {
-    return () => {
-      if (pickerSlideTimerRef.current != null) {
-        window.clearTimeout(pickerSlideTimerRef.current);
-      }
-    };
-  }, []);
-
-  function clearPickerSlide() {
-    if (pickerSlideTimerRef.current != null) {
-      window.clearTimeout(pickerSlideTimerRef.current);
-      pickerSlideTimerRef.current = null;
-    }
-    setPickerSliding(false);
-  }
-
-  function startMonthSlide() {
-    clearPickerSlide();
-    const reduceMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
-    if (reduceMotion) {
-      return;
-    }
-    setPickerSliding(true);
-    pickerSlideTimerRef.current = window.setTimeout(() => {
-      pickerSlideTimerRef.current = null;
-      setPickerSliding(false);
-    }, MOTION_DURATION_MED_MS);
-  }
 
   useEffect(() => {
     let cancelled = false;
@@ -278,6 +213,11 @@ export function UpcomingCalendarPage() {
 
   const monthLabel = formatUpcomingMonthLabel(year, month);
   const todayIso = `${today.year}-${String(today.month).padStart(2, '0')}-${String(today.day).padStart(2, '0')}`;
+  const tbaMovies = upcomingTbaMovies(calendar?.tba ?? []);
+  const tbaShows = upcomingTbaShows(calendar?.tba ?? []);
+  const tbaPeople = calendar?.people ?? [];
+  const hasTba = tbaMovies.length > 0 || tbaShows.length > 0;
+  const hasPeople = tbaPeople.length > 0;
 
   if (status === 'signed_out') {
     return (
@@ -312,9 +252,8 @@ export function UpcomingCalendarPage() {
           aria-haspopup="dialog"
           aria-expanded={pickerOpen}
           onClick={() => {
-            clearPickerSlide();
             setPickerYear(year);
-            setPickerStep('year');
+            setPickerMonth(month);
             setPickerOpen(true);
           }}
         >
@@ -419,107 +358,134 @@ export function UpcomingCalendarPage() {
             </p>
           ) : null}
 
-          <section
-            className="upcoming-tba"
-            aria-labelledby="upcoming-tba-heading"
-          >
-            <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-border)] pb-2">
-              <h2
-                id="upcoming-tba-heading"
-                className="type-section text-foreground"
+          {hasTba ? (
+            <section
+              className="upcoming-tba"
+              aria-labelledby="upcoming-tba-heading"
+            >
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-border)] pb-2">
+                <h2
+                  id="upcoming-tba-heading"
+                  className="type-section text-foreground"
+                >
+                  Date TBA
+                </h2>
+              </div>
+              {tbaMovies.length > 0 ? (
+                <UpcomingTbaGroup
+                  heading="Movies"
+                  headingId="upcoming-tba-movies"
+                >
+                  <ul
+                    className="upcoming-tba-list upcoming-tba-columns"
+                    aria-labelledby="upcoming-tba-movies"
+                  >
+                    {tbaMovies.map((item) => (
+                      <UpcomingDayRow key={itemKey(item)} item={item} />
+                    ))}
+                  </ul>
+                </UpcomingTbaGroup>
+              ) : null}
+              {tbaShows.length > 0 ? (
+                <UpcomingTbaGroup
+                  heading="Shows"
+                  headingId="upcoming-tba-shows"
+                >
+                  <ul
+                    className="upcoming-tba-list upcoming-tba-columns"
+                    aria-labelledby="upcoming-tba-shows"
+                  >
+                    {tbaShows.map((item) => (
+                      <UpcomingDayRow key={itemKey(item)} item={item} />
+                    ))}
+                  </ul>
+                </UpcomingTbaGroup>
+              ) : null}
+            </section>
+          ) : null}
+
+          {hasPeople ? (
+            <section
+              className="upcoming-tba"
+              aria-labelledby="upcoming-people-heading"
+            >
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-border)] pb-2">
+                <h2
+                  id="upcoming-people-heading"
+                  className="type-section text-foreground"
+                >
+                  People
+                </h2>
+              </div>
+              <ul
+                className="upcoming-tba-list upcoming-tba-columns"
+                aria-labelledby="upcoming-people-heading"
               >
-                Date TBA
-              </h2>
-            </div>
-            {(calendar?.tba.length ?? 0) === 0 ? (
-              <p className="mt-4 text-sm text-muted">
-                No tracked titles are waiting on a date.
-              </p>
-            ) : (
-              <ul className="upcoming-tba-list upcoming-tba-columns">
-                {calendar?.tba.map((item) => (
-                  <UpcomingDayRow key={itemKey(item)} item={item} />
+                {tbaPeople.map((person) => (
+                  <li key={person.id}>
+                    <button
+                      type="button"
+                      className="upcoming-tba-row transition hover:opacity-90"
+                      onClick={() => {
+                        setPersonSheet(person);
+                      }}
+                    >
+                      <div className="upcoming-tba-art">
+                        <CatalogPoster
+                          url={person.profile_url}
+                          alt=""
+                          sizes="40px"
+                          emptyLabel="TBA"
+                        />
+                      </div>
+                      <p className="min-w-0 text-sm text-foreground">
+                        {person.name}
+                      </p>
+                    </button>
+                  </li>
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          ) : null}
         </>
       ) : null}
 
       <CollectionSheet
         open={pickerOpen}
-        title={pickerStep === 'year' ? 'Choose year' : 'Choose month'}
+        title="Upcoming month"
+        hideHeader
         onClose={() => {
-          clearPickerSlide();
           setPickerOpen(false);
         }}
+        footer={
+          <button
+            type="button"
+            className="btn btn-block"
+            onClick={() => {
+              setYear(pickerYear);
+              setMonth(pickerMonth);
+              setPickerOpen(false);
+            }}
+          >
+            Search
+          </button>
+        }
       >
-        <div
-          className={`upcoming-picker-stage${pickerSliding ? ' is-sliding' : ''}`}
-        >
-          {pickerStep === 'year' || pickerSliding ? (
-            <div
-              className={`upcoming-picker-pane${
-                pickerSliding ? ' is-leaving-left' : ''
-              }`}
-            >
-              <UpcomingYearGrid
-                years={upcomingPickerYears(
-                  year,
-                  calendar?.dated_year_min ?? null,
-                  calendar?.dated_year_max ?? null,
-                )}
-                selectedYear={year}
-                onPick={(choice) => {
-                  setPickerYear(choice);
-                  setPickerStep('month');
-                  startMonthSlide();
-                }}
-              />
-            </div>
-          ) : null}
-          {pickerStep === 'month' ? (
-            <div
-              className={`upcoming-picker-pane${
-                pickerSliding ? ' is-entering-right' : ''
-              }`}
-            >
-              <p className="upcoming-picker-year">{pickerYear}</p>
-              <div className="upcoming-month-grid">
-                {MONTHS.map((name, index) => {
-                  const choice = index + 1;
-                  const selected = pickerYear === year && choice === month;
-                  const hasItems = upcomingMonthHasItems(
-                    calendar?.dated_months ?? [],
-                    pickerYear,
-                    choice,
-                  );
-                  return (
-                    <button
-                      key={name}
-                      type="button"
-                      className={`btn upcoming-month-choice${
-                        selected ? ' is-selected' : ''
-                      }${!hasItems && !selected ? ' is-empty' : ''}`}
-                      aria-pressed={selected}
-                      aria-label={
-                        hasItems ? undefined : `${name}, no dated releases`
-                      }
-                      onClick={() => {
-                        setYear(pickerYear);
-                        setMonth(choice);
-                        clearPickerSlide();
-                        setPickerOpen(false);
-                      }}
-                    >
-                      {name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-        </div>
+        <UpcomingMonthDial
+          years={upcomingDialYears(
+            calendar?.joined_year ?? today.year,
+            calendar?.dated_year_max ?? null,
+            year,
+            today.year,
+          )}
+          year={pickerYear}
+          month={pickerMonth}
+          datedMonths={calendar?.dated_months ?? []}
+          todayYear={today.year}
+          todayMonth={today.month}
+          onYearChange={setPickerYear}
+          onMonthChange={setPickerMonth}
+        />
       </CollectionSheet>
 
       <CollectionSheet
@@ -537,6 +503,31 @@ export function UpcomingCalendarPage() {
               <UpcomingDayRow key={itemKey(item)} item={item} />
             ))}
           </ul>
+        ) : null}
+      </CollectionSheet>
+
+      <CollectionSheet
+        open={personSheet != null}
+        title={personSheet != null ? personSheet.name : 'Upcoming'}
+        onClose={() => {
+          setPersonSheet(null);
+        }}
+      >
+        {personSheet != null ? (
+          personSheet.items.length > 0 ? (
+            <ul className="upcoming-tba-list">
+              {personSheet.items.map((item) => (
+                <UpcomingDayRow
+                  key={itemKey(item)}
+                  item={item}
+                  showDate
+                  showCredit={false}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">No upcoming titles yet.</p>
+          )
         ) : null}
       </CollectionSheet>
     </div>

@@ -25,6 +25,8 @@ Two levels only:
 
 Reply-to-a-reply is **coerced** in the library service: the new row’s parent becomes the top-level comment, and `reply_to_user_id` defaults to the author of the reply that was tapped. The `@` tag addresses a person inside the thread; it is not a third nest.
 
+The comments sheet lists every comment and reply in one chronological column. Rows are not indented and replies are not collapsed under a parent. A reply still shows **Replying to @username** so the addressee stays clear. Reply on any row still posts into that row’s top-level thread.
+
 Postgres enforces depth 1 with trigger `review_comments_reject_nested_parent` (`BEFORE INSERT OR UPDATE`): if `NEW.parent_id` is set and that parent itself has a parent, the statement fails. The happy path never hits the trigger because the service coerces first. This is the first trigger in the repo. Counter deltas stay in the application (not in the trigger) so deletes do not double-decrement.
 
 A composite foreign key `(parent_id, watch_entry_id) → review_comments(id, watch_entry_id)` keeps replies on the same review as their parent.
@@ -59,7 +61,11 @@ Parsed `@[a-z0-9_]{3,32}` tokens resolve to live users at write. Stored body tex
 Public (catalog layer, library service, `Cache-Control: private, no-store`, `users_public` IP bucket):
 
 - `GET /api/v1/movies|tv/{content_id}/reviews/{entry_id}/comments?limit=&after_id=`
+- `GET /api/v1/movies|tv/{content_id}/reviews/{entry_id}/comments?flat=true&limit=&after_id=`
+- `GET /api/v1/movies|tv/{content_id}/reviews/{entry_id}/comments/{comment_id}`
 - `GET /api/v1/movies|tv/{content_id}/reviews/{entry_id}/comments/{comment_id}/replies?limit=&after_id=`
+
+The default list is oldest-first **top-level** comments. `flat=true` returns comments and replies together, oldest-first, for the sheet. Each item includes `parent_id` (`null` on a top-level row). The replies GET remains for a single thread.
 
 No `page`. Keyset windows, oldest-first, default **limit 10** (max 50). Response `{ items, total, next_after_id }`. Title path must match the review or the response is 404.
 
@@ -74,8 +80,8 @@ Comment bodies must not be baked into cached title RSC.
 
 ## Alternatives considered
 
-1. **Unlimited / Reddit depth** — rejected. Instagram is one reply rail; depth CHECKs and UI stay simple.
-2. **Flat comments with no reply rail** — rejected. The product wants a conversation under a comment.
+1. **Unlimited / Reddit depth** — rejected. Storage stays two levels; depth CHECKs stay simple.
+2. **Nested reply rail in the sheet** — rejected for the current UI. The sheet is a flat chronological list. Conversation still uses two-level `parent_id` plus **Replying to @username**.
 3. **Title-attached comments** — rejected. Conversation belongs on a review, not a second title surface.
 4. **Treat the review body as the conversation root** — rejected. Reviews stay watch logs ([ADR-0019](ADR-0019-watch-log-as-review.md)); comments are a separate table.
 5. **Comment like/dislike in v1** — rejected. Votes stay on reviews only.

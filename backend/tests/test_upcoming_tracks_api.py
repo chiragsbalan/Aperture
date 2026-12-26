@@ -192,6 +192,8 @@ def test_calendar_includes_future_movie_and_omits_past(
     assert body['dated_year_min'] == future.year
     assert body['dated_year_max'] == future.year
     assert {'year': future.year, 'month': future.month} in body['dated_months']
+    assert isinstance(body['joined_year'], int)
+    assert body['joined_year'] <= future.year
 
     rail = api_client.get(
         '/api/v1/me/upcoming/rail',
@@ -401,3 +403,62 @@ def test_soft_deleted_user_purges_tracks(
             await conn.close()
 
     assert asyncio.run(_soft_delete()) == 0
+
+
+@pytest.mark.integration
+def test_calendar_lists_tracked_people_separately_from_tba(
+    api_client: TestClient,
+    seeded_ids: dict[str, uuid.UUID],
+) -> None:
+    token, _username = _register(api_client)
+    person_id = str(seeded_ids['person'])
+    movie_id = seeded_ids['movie']
+    future = date.today() + timedelta(days=12)
+
+    async def _set_release(value: date | None) -> date | None:
+        import asyncpg
+        from app.core.config import get_settings
+
+        dsn = get_settings().database_url.replace(
+            'postgresql+asyncpg://',
+            'postgresql://',
+            1,
+        )
+        conn = await asyncpg.connect(dsn)
+        try:
+            previous = await conn.fetchval(
+                'SELECT release_date FROM movies WHERE content_item_id = $1',
+                movie_id,
+            )
+            await conn.execute(
+                'UPDATE movies SET release_date = $1 WHERE content_item_id = $2',
+                value,
+                movie_id,
+            )
+            return previous
+        finally:
+            await conn.close()
+
+    previous = asyncio.run(_set_release(future))
+    try:
+        tracked = api_client.post(
+            '/api/v1/me/upcoming/tracks',
+            headers=_auth(token),
+            json={'type': 'person', 'id': person_id},
+        )
+        assert tracked.status_code == 204, tracked.text
+
+        calendar = api_client.get(
+            '/api/v1/me/upcoming/calendar',
+            headers=_auth(token),
+            params={'year': future.year, 'month': future.month},
+        )
+        assert calendar.status_code == 200, calendar.text
+        body = calendar.json()
+        people = body.get('people') or []
+        matched = [row for row in people if row['id'] == person_id]
+        assert matched
+        assert matched[0]['items']
+        assert all(item.get('via_person_id') is None for item in body['tba'])
+    finally:
+        asyncio.run(_set_release(previous))

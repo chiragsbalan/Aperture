@@ -533,6 +533,45 @@ export async function fetchNowInTheatres(limit = 12): Promise<TopMovie[]> {
   return result.items;
 }
 
+/**
+ * Poster for the featured movie of the week (first now-in-theatres title).
+ * Shared by the app-wide blurred page field.
+ *
+ * Uses public Accept headers only. Calling ``headers()`` here would opt every
+ * route, including cached guest ``/``, into dynamic rendering.
+ */
+export const fetchFeaturedPosterUrl = cache(
+  async (): Promise<string | null> => {
+    let base: string;
+    try {
+      base = upstreamApiBaseUrl();
+    } catch {
+      return null;
+    }
+    try {
+      const res = await fetch(
+        `${base}/api/v1/catalog/now-in-theatres?limit=1`,
+        {
+          ...(process.env.NODE_ENV === 'development'
+            ? { cache: 'no-store' as const }
+            : { next: { revalidate: 60 } }),
+          headers: catalogAcceptHeaders(),
+          signal: AbortSignal.timeout(CATALOG_FETCH_TIMEOUT_MS),
+        },
+      );
+      if (!res.ok) {
+        await res.text().catch(() => undefined);
+        return null;
+      }
+      const data = (await res.json()) as NowInTheatresResponse;
+      const featured = (data.movies ?? []).find(isHomeRailTitle);
+      return featured?.poster_url ?? null;
+    } catch {
+      return null;
+    }
+  },
+);
+
 export interface HomeRailsResult {
   inTheatres: TopMovie[];
   movies: TopMovie[];

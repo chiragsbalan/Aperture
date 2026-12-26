@@ -22,7 +22,7 @@ export function SignedInHomeShell({
   shelves?: HomeSideShelves | null;
 }) {
   return (
-    <div className="layout-shell light-leak relative flex min-h-dvh flex-col items-center">
+    <div className="layout-shell relative flex min-h-dvh flex-col items-center">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

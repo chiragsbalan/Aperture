@@ -21,7 +21,7 @@ export function TitleActivityPage({
   initialTab: ActivityTab;
 }) {
   return (
-    <div className="light-leak relative flex min-h-dvh flex-col overflow-x-hidden">
+    <div className="relative flex min-h-dvh flex-col overflow-x-hidden">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

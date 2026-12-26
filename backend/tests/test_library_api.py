@@ -1606,6 +1606,13 @@ def test_review_comments_threads_mentions_and_caps(
     assert listed.json()['items'][0]['id'] == top_id
     assert 'next_after_id' not in listed.json()
 
+    fetched = api_client.get(
+        f'/api/v1/movies/{movie_id}/reviews/{entry_id}/comments/{top_id}',
+    )
+    assert fetched.status_code == 200, fetched.text
+    assert fetched.json()['id'] == top_id
+    assert fetched.json()['parent_id'] is None
+
     wrong_title = api_client.get(
         f'/api/v1/tv/{tv_id}/reviews/{entry_id}/comments',
     )
@@ -1623,6 +1630,12 @@ def test_review_comments_threads_mentions_and_caps(
     assert reply.status_code == 201, reply.text
     reply_id = reply.json()['id']
     assert reply.json()['reply_to']['username'] == other_name
+
+    fetched_reply = api_client.get(
+        f'/api/v1/movies/{movie_id}/reviews/{entry_id}/comments/{reply_id}',
+    )
+    assert fetched_reply.status_code == 200, fetched_reply.text
+    assert fetched_reply.json()['parent_id'] == top_id
 
     nested = api_client.post(
         f'/api/v1/me/watch-entries/{entry_id}/comments',
@@ -1643,6 +1656,17 @@ def test_review_comments_threads_mentions_and_caps(
     reply_ids = [row['id'] for row in replies.json()['items']]
     assert reply_id in reply_ids
     assert nested.json()['id'] in reply_ids
+
+    flat = api_client.get(
+        f'/api/v1/movies/{movie_id}/reviews/{entry_id}/comments',
+        params={'flat': True},
+    )
+    assert flat.status_code == 200, flat.text
+    assert flat.json()['total'] == 3
+    flat_ids = [row['id'] for row in flat.json()['items']]
+    assert flat_ids == [top_id, reply_id, nested.json()['id']]
+    assert flat.json()['items'][1]['parent_id'] == top_id
+    assert flat.json()['items'][2]['reply_to']['username'] == owner_name
 
     trigger_err = _insert_nested_comment_raw(
         parent_id=reply_id,

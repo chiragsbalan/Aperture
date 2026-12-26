@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   type KeyboardEvent,
   useCallback,
@@ -55,18 +56,23 @@ export function TitleRelatedTabs({
   const similarItems = items ?? [];
   const similarCount = similarItems.length;
   const panelId = useId();
-  const [tab, setTab] = useState<PanelTab>('similar');
+  const searchParams = useSearchParams();
+  const focusReviewId = searchParams.get('review');
+  const focusCommentId = searchParams.get('comment');
+  const initialTab: PanelTab =
+    focusReviewId != null && focusReviewId !== '' ? 'reviews' : 'similar';
+  const [tab, setTab] = useState<PanelTab>(initialTab);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const tablistRef = useRef<HTMLDivElement | null>(null);
   const tablistHostRef = useRef<HTMLDivElement | null>(null);
-  const [panelTab, setPanelTab] = useState<PanelTab>('similar');
+  const [panelTab, setPanelTab] = useState<PanelTab>(initialTab);
   const [outgoingTab, setOutgoingTab] = useState<PanelTab | null>(null);
   const [stageHeight, setStageHeight] = useState<number | undefined>();
   const [indicator, setIndicator] = useState({ left: 0, width: 0 });
   const [indicatorReady, setIndicatorReady] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const skipPanelAnimRef = useRef(true);
-  const panelTabRef = useRef<PanelTab>('similar');
+  const panelTabRef = useRef<PanelTab>(initialTab);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [reviewsTotal, setReviewsTotal] = useState<number | null>(null);
   const [reviewsReady, setReviewsReady] = useState(false);
@@ -74,6 +80,12 @@ export function TitleRelatedTabs({
   const [ratingsReady, setRatingsReady] = useState(false);
   const [listsTotal, setListsTotal] = useState<number | null>(null);
   const [listsReady, setListsReady] = useState(false);
+
+  useEffect(() => {
+    if (focusReviewId != null && focusReviewId !== '') {
+      setTab('reviews');
+    }
+  }, [focusReviewId]);
 
   const handleReviewsMeta = useCallback(
     (meta: { total: number; ready: boolean }) => {
@@ -461,6 +473,8 @@ export function TitleRelatedTabs({
                 <TitleReviews
                   contentType={contentType}
                   contentId={contentId}
+                  focusReviewId={focusReviewId}
+                  focusCommentId={focusCommentId}
                   onMetaChange={handleReviewsMeta}
                 />
               ) : null}

@@ -8,12 +8,14 @@ from app.metadata.person_enrichment import (
     MAX_FILMOGRAPHY,
     MAX_KNOWN_FOR,
     also_known_as_capped,
+    collapse_credit_titles,
     curate_combined_credits,
     enrich_doc_from_tmdb_payload,
     homepage_social,
     select_known_for,
     social_link_from_parts,
     socials_from_external_ids,
+    unique_credit_titles,
 )
 from app.metadata.schemas import PersonTitleCard, TitleRating
 
@@ -608,3 +610,203 @@ def test_enrich_doc_from_tmdb_payload_shape() -> None:
     }
     assert len(doc['known_for']) == 1
     assert doc['known_for'][0]['title'] == 'The Matrix'
+
+
+def test_unique_credit_titles_prefers_acting_over_producer() -> None:
+    cards = unique_credit_titles(
+        {
+            'cast': [
+                {
+                    'id': 9001,
+                    'media_type': 'movie',
+                    'title': 'The Beekeeper 2',
+                    'character': 'Adam Clay',
+                    'popularity': 40.0,
+                    'release_date': '2027-01-13',
+                }
+            ],
+            'crew': [
+                {
+                    'id': 9001,
+                    'media_type': 'movie',
+                    'title': 'The Beekeeper 2',
+                    'job': 'Producer',
+                    'department': 'Production',
+                    'popularity': 40.0,
+                    'release_date': '2027-01-13',
+                }
+            ],
+        },
+        known_for_department='Acting',
+    )
+    assert len(cards) == 1
+    assert cards[0].credit_kind == 'cast'
+    assert cards[0].department == 'Acting'
+    assert cards[0].character == 'Adam Clay'
+
+    without_known_for = unique_credit_titles(
+        {
+            'cast': [
+                {
+                    'id': 9001,
+                    'media_type': 'movie',
+                    'title': 'The Beekeeper 2',
+                    'character': 'Adam Clay',
+                    'popularity': 40.0,
+                    'release_date': '2027-01-13',
+                }
+            ],
+            'crew': [
+                {
+                    'id': 9001,
+                    'media_type': 'movie',
+                    'title': 'The Beekeeper 2',
+                    'job': 'Producer',
+                    'department': 'Production',
+                    'popularity': 40.0,
+                    'release_date': '2027-01-13',
+                }
+            ],
+        }
+    )
+    assert without_known_for[0].credit_kind == 'cast'
+
+
+def test_unique_credit_titles_prefers_directing_over_actor_cameo() -> None:
+    cards = unique_credit_titles(
+        {
+            'cast': [
+                {
+                    'id': 9004,
+                    'media_type': 'movie',
+                    'title': 'First Feature',
+                    'character': 'Bartender',
+                    'popularity': 20.0,
+                    'release_date': '2027-06-01',
+                }
+            ],
+            'crew': [
+                {
+                    'id': 9004,
+                    'media_type': 'movie',
+                    'title': 'First Feature',
+                    'job': 'Director',
+                    'department': 'Directing',
+                    'popularity': 20.0,
+                    'release_date': '2027-06-01',
+                }
+            ],
+        },
+        known_for_department='Acting',
+    )
+    assert len(cards) == 1
+    assert cards[0].job == 'Director'
+    assert cards[0].department == 'Directing'
+
+
+def test_unique_credit_titles_prefers_known_for_directing_over_cameo() -> None:
+    cards = unique_credit_titles(
+        {
+            'cast': [
+                {
+                    'id': 9002,
+                    'media_type': 'movie',
+                    'title': 'Cameo Film',
+                    'character': 'Bartender',
+                    'popularity': 20.0,
+                    'release_date': '2027-06-01',
+                }
+            ],
+            'crew': [
+                {
+                    'id': 9002,
+                    'media_type': 'movie',
+                    'title': 'Cameo Film',
+                    'job': 'Director',
+                    'department': 'Directing',
+                    'popularity': 20.0,
+                    'release_date': '2027-06-01',
+                }
+            ],
+        },
+        known_for_department='Directing',
+    )
+    assert len(cards) == 1
+    assert cards[0].job == 'Director'
+    assert cards[0].department == 'Directing'
+
+
+def test_unique_credit_titles_prefers_directing_over_producer_and_minor_crew() -> None:
+    cards = unique_credit_titles(
+        {
+            'cast': [],
+            'crew': [
+                {
+                    'id': 9005,
+                    'media_type': 'movie',
+                    'title': 'Producer Debut',
+                    'job': 'Producer',
+                    'department': 'Production',
+                    'popularity': 18.0,
+                    'release_date': '2027-08-01',
+                },
+                {
+                    'id': 9005,
+                    'media_type': 'movie',
+                    'title': 'Producer Debut',
+                    'job': 'Gaffer',
+                    'department': 'Lighting',
+                    'popularity': 18.0,
+                    'release_date': '2027-08-01',
+                },
+                {
+                    'id': 9005,
+                    'media_type': 'movie',
+                    'title': 'Producer Debut',
+                    'job': 'Writer',
+                    'department': 'Writing',
+                    'popularity': 18.0,
+                    'release_date': '2027-08-01',
+                },
+                {
+                    'id': 9005,
+                    'media_type': 'movie',
+                    'title': 'Producer Debut',
+                    'job': 'Director',
+                    'department': 'Directing',
+                    'popularity': 18.0,
+                    'release_date': '2027-08-01',
+                },
+            ],
+        },
+        known_for_department='Production',
+    )
+    assert len(cards) == 1
+    assert cards[0].job == 'Director'
+    assert cards[0].department == 'Directing'
+
+
+def test_collapse_credit_titles_prefers_producer_over_executive_producer() -> None:
+    picked = collapse_credit_titles(
+        [
+            PersonTitleCard(
+                type='movie',
+                tmdb_id=9003,
+                title='Studio Film',
+                credit_kind='crew',
+                job='Executive Producer',
+                department='Production',
+            ),
+            PersonTitleCard(
+                type='movie',
+                tmdb_id=9003,
+                title='Studio Film',
+                credit_kind='crew',
+                job='Producer',
+                department='Production',
+            ),
+        ],
+        known_for_department='Production',
+    )
+    assert len(picked) == 1
+    assert picked[0].job == 'Producer'

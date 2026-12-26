@@ -34,7 +34,7 @@ export default async function PersonPage({ params }: PersonPageProps) {
   }
 
   return (
-    <div className="light-leak relative min-h-dvh overflow-x-hidden">
+    <div className="relative min-h-dvh overflow-x-hidden">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

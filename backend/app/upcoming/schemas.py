@@ -35,6 +35,19 @@ class UpcomingItem(BaseModel):
     date: Date | None = None
     episode: str | None = None
     via_person_id: uuid.UUID | None = None
+    via_person_name: str | None = None
+    via_person_job: str | None = None
+    via_person_department: str | None = None
+    via_person_credit_kind: str | None = None
+
+
+class UpcomingPerson(BaseModel):
+    """One tracked person and their upcoming titles."""
+
+    id: uuid.UUID
+    name: str
+    profile_url: str | None = None
+    items: list[UpcomingItem] = Field(default_factory=list)
 
 
 class UpcomingDay(BaseModel):
@@ -59,11 +72,13 @@ class UpcomingCalendarResponse(BaseModel):
     today: Date
     days: list[UpcomingDay] = Field(default_factory=list)
     tba: list[UpcomingItem] = Field(default_factory=list)
+    people: list[UpcomingPerson] = Field(default_factory=list)
     nearest_dated_year: int | None = None
     nearest_dated_month: int | None = None
     dated_year_min: int | None = None
     dated_year_max: int | None = None
     dated_months: list[UpcomingDatedMonth] = Field(default_factory=list)
+    joined_year: int
     degraded: bool = False
 
 
