@@ -17,8 +17,8 @@ export function PageLoadingShell({
     <div
       className={
         centered
-          ? 'layout-shell light-leak relative flex min-h-dvh flex-col items-center justify-center'
-          : 'layout-shell light-leak relative flex min-h-dvh flex-col overflow-x-hidden'
+          ? 'layout-shell relative flex min-h-dvh flex-col items-center justify-center'
+          : 'layout-shell relative flex min-h-dvh flex-col overflow-x-hidden'
       }
     >
       <a href="#main-content" className="skip-link">

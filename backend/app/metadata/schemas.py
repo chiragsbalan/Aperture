@@ -332,6 +332,7 @@ class PersonTitleCard(BaseModel):
     # Curation-only. Not part of the public person payload.
     genre_ids: list[int] = Field(default_factory=list, exclude=True)
     episode_count: int | None = Field(default=None, exclude=True)
+    billing_order: int | None = Field(default=None, exclude=True)
 
 
 class PersonSocialLink(BaseModel):

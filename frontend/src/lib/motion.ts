@@ -29,3 +29,6 @@ export const MOTION_DURATION_MED_MS = 450;
 
 /** Page entrance and large atmospheric reveals. */
 export const MOTION_DURATION_SLOW_MS = 900;
+
+/** Arrival glow after opening a review or comment from activity. */
+export const MOTION_DURATION_FOCUS_GLOW_MS = 500;

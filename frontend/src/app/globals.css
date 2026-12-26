@@ -935,8 +935,8 @@
   }
 
   /*
-   * Card meta stays beside the poster. Long reviews clamp to the last
-   * full line that fits; a partial row is never shown.
+   * Card meta stays beside the poster. Title and date stay visible; a long
+   * review clamps to the last full line that fits beside the poster.
    */
   .diary-entry-card-body {
     display: flex;
@@ -959,28 +959,33 @@
     }
   }
 
+  .diary-entry-card-title {
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
   .diary-entry-card-review {
     min-height: 0;
     flex-shrink: 0;
     overflow: hidden;
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    max-height: 3lh;
+    -webkit-line-clamp: 2;
+    max-height: 2lh;
   }
 
   @media (min-width: 640px) {
     .diary-entry-card-review {
-      -webkit-line-clamp: 4;
-      max-height: 4lh;
+      -webkit-line-clamp: 3;
+      max-height: 3lh;
     }
   }
 
-  /* text-scale 1.15 leaves room for three full review lines beside the poster. */
+  /* text-scale 1.15 leaves room for two full review lines beside the poster. */
   @media (min-width: 1024px) {
     .diary-entry-card-review {
-      -webkit-line-clamp: 3;
-      max-height: 3lh;
+      -webkit-line-clamp: 2;
+      max-height: 2lh;
     }
   }
 
@@ -1209,70 +1214,51 @@
       var(--color-bg);
   }
 
-  /*
-   * App-wide light leaks, except the signed-out landing and movie/TV title
-   * pages. Positions come from ``--leak-*`` on ``<html>``. The leak field
-   * stays pinned to the viewport so every spot remains on screen while the
-   * page scrolls.
-   */
-  .light-leak {
-    position: relative;
-    isolation: isolate;
+  .shell-atmosphere-mosaic {
     background: var(--color-bg);
   }
 
-  .light-leak::before {
-    content: '';
+  /*
+   * Default app page field: blurred poster of the featured movie of the week.
+   * Mounted once from ``AppAtmosphere``. Movie/TV title pages cover it with
+   * ``TitleAtmosphere``. Guest landing and login keep the poster mosaic.
+   */
+  .poster-blur-field {
     pointer-events: none;
     position: fixed;
     inset: 0;
-    z-index: -1;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  /* Title pages paint their own backdrop; hide the app-wide featured blur. */
+  body:has([data-title-atmosphere]) .poster-blur-field {
+    visibility: hidden;
+  }
+
+  .poster-blur-field-art {
+    position: absolute;
+    inset: -14%;
+    width: 128%;
+    height: 128%;
+    object-fit: cover;
+    object-position: center;
+    filter: blur(56px) saturate(1.08);
+    transform: scale(1.06);
+  }
+
+  .poster-blur-field::after {
+    content: '';
+    position: absolute;
+    inset: 0;
     background:
-      radial-gradient(
-        ellipse 55% 40% at var(--leak-1-x, 0%) var(--leak-1-y, 0%),
-        color-mix(in srgb, var(--color-accent) 34%, transparent),
-        transparent 62%
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-bg) 48%, transparent) 0%,
+        color-mix(in srgb, var(--color-bg) 68%, transparent) 46%,
+        color-mix(in srgb, var(--color-bg) 82%, transparent) 100%
       ),
-      radial-gradient(
-        ellipse 50% 38% at var(--leak-2-x, 100%) var(--leak-2-y, 8%),
-        color-mix(in srgb, var(--color-rating-orange) 30%, transparent),
-        transparent 60%
-      ),
-      radial-gradient(
-        ellipse 40% 30% at var(--leak-3-x, 88%) var(--leak-3-y, 100%),
-        color-mix(in srgb, var(--color-accent) 28%, transparent),
-        transparent 58%
-      ),
-      linear-gradient(180deg, transparent 60%, var(--bg-vignette));
-  }
-
-  @media (min-width: 1024px) and (orientation: landscape) {
-    .light-leak::before {
-      background:
-        radial-gradient(
-          ellipse calc(1056px * var(--ui-scale)) calc(432px * var(--ui-scale))
-            at var(--leak-1-x, 0%) var(--leak-1-y, 0%),
-          color-mix(in srgb, var(--color-accent) 34%, transparent),
-          transparent 62%
-        ),
-        radial-gradient(
-          ellipse calc(960px * var(--ui-scale)) calc(410px * var(--ui-scale)) at
-            var(--leak-2-x, 100%) var(--leak-2-y, 8%),
-          color-mix(in srgb, var(--color-rating-orange) 30%, transparent),
-          transparent 60%
-        ),
-        radial-gradient(
-          ellipse calc(768px * var(--ui-scale)) calc(324px * var(--ui-scale)) at
-            var(--leak-3-x, 88%) var(--leak-3-y, 100%),
-          color-mix(in srgb, var(--color-accent) 28%, transparent),
-          transparent 58%
-        ),
-        linear-gradient(180deg, transparent 60%, var(--bg-vignette));
-    }
-  }
-
-  .shell-atmosphere-mosaic {
-    background: var(--color-bg);
+      linear-gradient(180deg, transparent 58%, var(--bg-vignette));
   }
 
   .home-featured {
@@ -2009,6 +1995,21 @@
     animation-delay: 220ms;
   }
 
+  @keyframes activity-focus-glow {
+    0%,
+    70% {
+      background-color: var(--color-accent-soft);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+
+  .activity-focus-glow {
+    border-radius: var(--radius-md);
+    animation: activity-focus-glow 500ms linear forwards;
+  }
+
   /* Title meta tabs: sliding underline + overlapping panel crossfade. */
   .title-tab-indicator {
     transition:
@@ -2357,6 +2358,10 @@
     margin-top: 2rem;
   }
 
+  .upcoming-tba-group {
+    margin-top: 1.25rem;
+  }
+
   .upcoming-tba-list {
     list-style: none;
     margin: 0;
@@ -2379,7 +2384,11 @@
     min-width: 0;
     padding: 0.625rem 0;
     color: inherit;
+    text-align: left;
     text-decoration: none;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
   }
 
   .upcoming-tba-columns {
@@ -2403,100 +2412,108 @@
     flex: 0 0 auto;
   }
 
-  .upcoming-picker-year {
-    margin: 0 0 0.75rem;
-    color: var(--color-fg-muted);
-    font-size: 0.8125rem;
-    font-weight: 600;
-  }
-
-  .upcoming-month-grid {
+  .upcoming-dial {
+    --upcoming-dial-row: 2.25rem;
+    position: relative;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.375rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 0.5rem;
   }
 
-  .upcoming-year-scroll {
-    --upcoming-year-gap: 0.375rem;
-    --upcoming-year-row: 2.125rem;
-    --upcoming-year-fade: linear-gradient(
-      to bottom,
-      #000 0,
-      #000 calc(100% - (var(--upcoming-year-row) * 0.75)),
-      rgb(0 0 0 / 0.22) calc(100% - (var(--upcoming-year-row) * 0.48)),
-      rgb(0 0 0 / 0.04) calc(100% - (var(--upcoming-year-row) * 0.24)),
-      transparent calc(100% - (var(--upcoming-year-row) * 0.12)),
-      transparent 100%
-    );
-    max-height: calc(
-      (4 * var(--upcoming-year-row)) + (3 * var(--upcoming-year-gap))
-    );
+  .upcoming-dial-wheel {
+    position: relative;
+    z-index: 1;
+    height: calc(5 * var(--upcoming-dial-row));
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior-y: contain;
+    scroll-snap-type: y mandatory;
     scrollbar-width: none;
     -ms-overflow-style: none;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 22%,
+      #000 78%,
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 22%,
+      #000 78%,
+      transparent
+    );
   }
 
-  .upcoming-year-scroll::-webkit-scrollbar {
+  .upcoming-dial-wheel::-webkit-scrollbar {
     display: none;
   }
 
-  .upcoming-year-scroll.is-fade-end {
-    -webkit-mask-image: var(--upcoming-year-fade);
-    mask-image: var(--upcoming-year-fade);
+  .upcoming-dial-wheel:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 
-  .upcoming-year-scroll .upcoming-month-grid {
-    gap: var(--upcoming-year-gap);
+  .upcoming-dial-spacer {
+    height: calc(2 * var(--upcoming-dial-row));
   }
 
-  .upcoming-year-scroll .upcoming-month-choice {
-    height: var(--upcoming-year-row);
-    padding-block: 0;
-  }
-
-  .upcoming-month-choice {
+  .upcoming-dial-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
-    font-size: 0.8125rem;
-    padding: 0.5rem 0.375rem;
+    height: var(--upcoming-dial-row);
+    border: 0;
+    background: transparent;
+    color: var(--color-fg-muted);
+    font: inherit;
+    font-size: 1rem;
+    scroll-snap-align: center;
+    cursor: pointer;
   }
 
-  .upcoming-month-choice:hover,
-  .upcoming-month-choice:focus-visible {
-    border-color: var(--color-accent);
+  .upcoming-dial-item.is-active {
+    color: var(--color-fg);
+    font-weight: 500;
   }
 
-  .upcoming-month-choice.is-selected {
-    background: var(--color-accent-soft);
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  .upcoming-month-choice.is-empty {
+  .upcoming-dial-item.is-dimmed {
     color: color-mix(in srgb, var(--color-fg-muted) 58%, transparent);
-    border-color: color-mix(in srgb, var(--color-border) 62%, transparent);
   }
 
-  .upcoming-picker-stage {
-    position: relative;
-    overflow: hidden;
+  .upcoming-dial-item.is-active.is-dimmed {
+    color: color-mix(in srgb, var(--color-fg) 55%, transparent);
   }
 
-  .upcoming-picker-stage.is-sliding .upcoming-picker-pane.is-leaving-left {
+  .upcoming-dial-band {
     position: absolute;
-    top: 0;
+    top: calc(2 * var(--upcoming-dial-row));
+    right: 0;
     left: 0;
-    width: 100%;
-  }
-
-  .upcoming-picker-pane.is-leaving-left {
+    z-index: 0;
+    height: var(--upcoming-dial-row);
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-accent-soft);
     pointer-events: none;
-    animation: upcoming-picker-out-left var(--duration-med) var(--ease-out) both;
   }
 
-  .upcoming-picker-pane.is-entering-right {
-    animation: upcoming-picker-in-right var(--duration-med) var(--ease-out) both;
+  .upcoming-dial-status {
+    grid-column: 1 / -1;
+    min-height: 1.25rem;
+    margin: 0.75rem 0 0;
+    color: var(--color-fg-muted);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    text-align: center;
+    opacity: 0;
+    transition: opacity var(--duration-med) var(--ease-out);
+  }
+
+  .upcoming-dial-status.is-visible {
+    opacity: 1;
   }
 
   @media (max-width: 640px) {
@@ -2578,6 +2595,14 @@
 
   .collection-sheet-panel.has-footer {
     grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .collection-sheet-panel.has-hidden-header {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .collection-sheet-panel.has-hidden-header.has-footer {
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .collection-sheet-body {
@@ -2822,26 +2847,6 @@
   }
 }
 
-@keyframes upcoming-picker-out-left {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(-100%);
-  }
-}
-
-@keyframes upcoming-picker-in-right {
-  from {
-    transform: translateX(100%);
-  }
-
-  to {
-    transform: translateX(0);
-  }
-}
-
 @keyframes diary-entry-in {
   from {
     opacity: 0;
@@ -2973,6 +2978,7 @@
   .motion-fade-rise,
   .motion-fade-rise-delay,
   .motion-fade-in,
+  .activity-focus-glow,
   .catalog-backdrop-drift,
   .catalog-backdrop,
   .is-jiggling,
@@ -2981,8 +2987,7 @@
   .search-overlay-backdrop.is-leaving,
   .overlay-panel-motion,
   .overlay-panel-motion.is-leaving,
-  .upcoming-picker-pane.is-leaving-left,
-  .upcoming-picker-pane.is-entering-right,
+  .upcoming-dial-status,
   .diary-entry-item,
   .diary-entry-item.is-leaving,
   .status-pulse::before,
@@ -3006,6 +3011,10 @@
     transform: none;
     opacity: 0.7;
     background: var(--color-accent);
+  }
+
+  .upcoming-dial-status {
+    transition: none;
   }
 
   .title-tab-indicator,

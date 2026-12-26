@@ -68,7 +68,7 @@ The Alembic revision is DDL only. Render migrate-on-start must not copy history.
 
 ### Frontend
 
-- Profile Activity replaces the stub. The tab name stays in ProfileNav. Rows are compact text, Letterboxd-style: title, person, and list names are inline links. Cards do not show posters, review notes, or comment excerpts.
+- Profile Activity replaces the stub. The tab name stays in ProfileNav. Rows are compact text, Letterboxd-style: title, person, and list names are inline links. Cards do not show posters, review notes, or comment excerpts. Clicking a row outside those links opens the destination named on the card: the title, the list, the followed profile, the review, or the comment thread on that title.
 - Signed-in home Friends are watching shows recent logs from people the viewer follows. See all goes to `/following`. The right-rail gutter under Diary is Upcoming releases, marked Work in progress.
 - Title Activity routes stay unchanged.
 

@@ -56,14 +56,34 @@ export interface FollowPeoplePage {
   next_after_id?: string | null;
 }
 
-/** Diary is the profile wall (index). Other tabs are secondary. */
+/** Diary is the profile wall (index). Tab order matches Library, then extras. */
 export const PROFILE_TABS = [
-  { slug: '', label: 'Diary' },
   { slug: 'watchlist', label: 'Watchlist' },
   { slug: 'lists', label: 'Lists' },
-  { slug: 'activity', label: 'Activity' },
+  { slug: '', label: 'Diary' },
   { slug: 'reviews', label: 'Reviews' },
+  { slug: 'activity', label: 'Activity' },
 ] as const;
+
+export interface ProfileOutboundLink {
+  label: string;
+  url: string;
+}
+
+/** Website first, then the profile's extra links. */
+export function profileOutboundLinks(profile: {
+  website_url: string | null;
+  links: ProfileLink[];
+}): ProfileOutboundLink[] {
+  const items: ProfileOutboundLink[] = [];
+  if (profile.website_url) {
+    items.push({ label: 'Website', url: profile.website_url });
+  }
+  for (const link of profile.links) {
+    items.push({ label: link.label, url: link.url });
+  }
+  return items;
+}
 
 export type ProfileTabSlug = (typeof PROFILE_TABS)[number]['slug'];
 

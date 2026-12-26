@@ -156,6 +156,19 @@ async def get_external_id_for_person(
     return result.scalar_one_or_none()
 
 
+async def get_people_by_ids(
+    session: AsyncSession,
+    person_ids: list[uuid.UUID],
+) -> list[Person]:
+    """Return person rows for the given ids, without credit graphs."""
+    if not person_ids:
+        return []
+    result = await session.execute(
+        select(Person).where(Person.id.in_(person_ids)).options(noload(Person.credits))
+    )
+    return list(result.scalars().all())
+
+
 async def get_person_by_id(
     session: AsyncSession,
     person_id: uuid.UUID,

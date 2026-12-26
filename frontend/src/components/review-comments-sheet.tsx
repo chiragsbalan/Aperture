@@ -21,7 +21,6 @@ import {
   COMMENT_BODY_MAX,
   COMMENT_WINDOW_LIMIT,
   deleteReviewComment,
-  fetchReviewCommentReplies,
   fetchReviewComments,
   formatCommentTime,
   mentionQueryAtCursor,
@@ -31,13 +30,11 @@ import {
   type ReviewComment,
   type UserSuggestItem,
 } from '@/lib/comments';
+import { useActivityFocusGlow } from '@/lib/activity-focus-glow';
 import type { LibraryContentType } from '@/lib/library';
 
-interface ThreadWindow {
-  items: ReviewComment[];
-  total: number;
-  nextAfterId: string | null;
-  loadingMore: boolean;
+function threadIdFor(comment: ReviewComment): string {
+  return comment.parent_id ?? comment.id;
 }
 
 function CommentWindowSentinel({
@@ -97,7 +94,7 @@ function CommentWindowSentinel({
 
 function CommentRow({
   comment,
-  indent,
+  focused,
   signedIn,
   viewerUsername,
   reviewOwnerUsername,
@@ -109,7 +106,7 @@ function CommentRow({
   onConfirmDelete,
 }: {
   comment: ReviewComment;
-  indent: boolean;
+  focused: boolean;
   signedIn: boolean;
   viewerUsername: string | null;
   reviewOwnerUsername: string;
@@ -127,9 +124,14 @@ function CommentRow({
     (viewerUsername === comment.author.username ||
       viewerUsername === reviewOwnerUsername);
   const timeLabel = formatCommentTime(comment.created_at);
+  const glow = useActivityFocusGlow(focused);
 
   return (
-    <article className={indent ? 'pl-9 sm:pl-10' : undefined}>
+    <article
+      id={`comment-${comment.id}`}
+      data-comment-id={comment.id}
+      className={glow ? 'activity-focus-glow' : undefined}
+    >
       <div className="flex gap-3">
         <Link
           href={`/u/${encodeURIComponent(comment.author.username)}`}
@@ -232,6 +234,7 @@ export function ReviewCommentsSheet({
   signedIn,
   viewerUsername,
   onCountDelta,
+  focusCommentId = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -243,6 +246,7 @@ export function ReviewCommentsSheet({
   signedIn: boolean;
   viewerUsername: string | null;
   onCountDelta: (delta: number) => void;
+  focusCommentId?: string | null;
 }) {
   const composerId = useId();
   const listboxId = useId();
@@ -255,8 +259,6 @@ export function ReviewCommentsSheet({
   );
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [threads, setThreads] = useState<Record<string, ThreadWindow>>({});
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [replyTarget, setReplyTarget] = useState<{
     threadId: string;
     username: string | null;
@@ -273,6 +275,8 @@ export function ReviewCommentsSheet({
     left: 0,
     width: 0,
   });
+  const [focusedCommentId, setFocusedCommentId] = useState<string | null>(null);
+  const focusedOnceRef = useRef(false);
 
   useEffect(() => {
     if (!open) {
@@ -282,15 +286,16 @@ export function ReviewCommentsSheet({
     setStatus('loading');
     setError(null);
     setItems([]);
-    setThreads({});
-    setExpanded(new Set());
     setReplyTarget(null);
     setDraft('');
     setPendingDeleteId(null);
+    setFocusedCommentId(null);
+    focusedOnceRef.current = false;
 
     async function load() {
       const result = await fetchReviewComments(kind, contentId, entryId, {
         limit: COMMENT_WINDOW_LIMIT,
+        flat: true,
       });
       if (cancelled) {
         return;
@@ -300,9 +305,45 @@ export function ReviewCommentsSheet({
         setError(result.error);
         return;
       }
-      setItems(result.data.items);
-      setTotal(result.data.total);
-      setNextAfterId(result.data.next_after_id ?? null);
+      let nextItems = result.data.items;
+      let nextAfterId = result.data.next_after_id ?? null;
+      let total = result.data.total;
+      if (focusCommentId != null && focusCommentId !== '') {
+        // Walk oldest-first windows until the deep-linked comment is in
+        // chronological order. Do not prepend it ahead of earlier rows.
+        let pages = 0;
+        while (
+          !nextItems.some((row) => row.id === focusCommentId) &&
+          nextAfterId != null &&
+          pages < 50
+        ) {
+          const more = await fetchReviewComments(kind, contentId, entryId, {
+            afterId: nextAfterId,
+            limit: COMMENT_WINDOW_LIMIT,
+            flat: true,
+          });
+          if (cancelled) {
+            return;
+          }
+          if (!more.ok) {
+            break;
+          }
+          const seen = new Set(nextItems.map((row) => row.id));
+          nextItems = [
+            ...nextItems,
+            ...more.data.items.filter((row) => !seen.has(row.id)),
+          ];
+          nextAfterId = more.data.next_after_id ?? null;
+          total = more.data.total;
+          pages += 1;
+        }
+        if (nextItems.some((row) => row.id === focusCommentId)) {
+          setFocusedCommentId(focusCommentId);
+        }
+      }
+      setItems(nextItems);
+      setTotal(total);
+      setNextAfterId(nextAfterId);
       setStatus('ready');
     }
 
@@ -310,9 +351,25 @@ export function ReviewCommentsSheet({
     return () => {
       cancelled = true;
     };
-  }, [open, kind, contentId, entryId]);
+  }, [open, kind, contentId, entryId, focusCommentId]);
 
-  const loadMoreTop = useCallback(async () => {
+  useEffect(() => {
+    if (
+      status !== 'ready' ||
+      focusedCommentId == null ||
+      focusedOnceRef.current
+    ) {
+      return;
+    }
+    const node = document.getElementById(`comment-${focusedCommentId}`);
+    if (node == null) {
+      return;
+    }
+    focusedOnceRef.current = true;
+    node.scrollIntoView({ block: 'center' });
+  }, [status, focusedCommentId, items]);
+
+  const loadMore = useCallback(async () => {
     if (loadingMore || nextAfterId == null) {
       return;
     }
@@ -320,6 +377,7 @@ export function ReviewCommentsSheet({
     const result = await fetchReviewComments(kind, contentId, entryId, {
       afterId: nextAfterId,
       limit: COMMENT_WINDOW_LIMIT,
+      flat: true,
     });
     setLoadingMore(false);
     if (!result.ok) {
@@ -336,89 +394,6 @@ export function ReviewCommentsSheet({
       ];
     });
   }, [contentId, entryId, kind, loadingMore, nextAfterId]);
-
-  async function loadMoreReplies(threadId: string) {
-    const thread = threads[threadId];
-    if (thread == null || thread.loadingMore || thread.nextAfterId == null) {
-      return;
-    }
-    setThreads((current) => ({
-      ...current,
-      [threadId]: { ...thread, loadingMore: true },
-    }));
-    const result = await fetchReviewCommentReplies(
-      kind,
-      contentId,
-      entryId,
-      threadId,
-      { afterId: thread.nextAfterId, limit: COMMENT_WINDOW_LIMIT },
-    );
-    if (!result.ok) {
-      setError(result.error);
-      setThreads((current) => ({
-        ...current,
-        [threadId]: { ...thread, loadingMore: false },
-      }));
-      return;
-    }
-    setThreads((current) => {
-      const prev = current[threadId];
-      const existing = prev?.items ?? [];
-      const seen = new Set(existing.map((row) => row.id));
-      return {
-        ...current,
-        [threadId]: {
-          items: [
-            ...existing,
-            ...result.data.items.filter((row) => !seen.has(row.id)),
-          ],
-          total: result.data.total,
-          nextAfterId: result.data.next_after_id ?? null,
-          loadingMore: false,
-        },
-      };
-    });
-  }
-
-  async function expandThread(threadId: string) {
-    if (expanded.has(threadId)) {
-      setExpanded((current) => {
-        const next = new Set(current);
-        next.delete(threadId);
-        return next;
-      });
-      return;
-    }
-    setExpanded((current) => new Set(current).add(threadId));
-    if (threads[threadId] != null) {
-      return;
-    }
-    const result = await fetchReviewCommentReplies(
-      kind,
-      contentId,
-      entryId,
-      threadId,
-      { limit: COMMENT_WINDOW_LIMIT },
-    );
-    if (!result.ok) {
-      setError(result.error);
-      setExpanded((current) => {
-        const next = new Set(current);
-        next.delete(threadId);
-        return next;
-      });
-      return;
-    }
-    setThreads((current) => ({
-      ...current,
-      [threadId]: {
-        items: result.data.items,
-        total: result.data.total,
-        nextAfterId: result.data.next_after_id ?? null,
-        loadingMore: false,
-      },
-    }));
-  }
 
   function startReply(threadId: string, username: string) {
     setReplyTarget({ threadId, username });
@@ -529,48 +504,26 @@ export function ReviewCommentsSheet({
     const created = result.comment;
     setDraft('');
     onCountDelta(1);
-    if (replyTarget == null) {
-      setTotal((current) => current + 1);
-      if (nextAfterId == null) {
-        setItems((current) => [...current, created]);
-      }
-    } else {
-      const threadId = replyTarget.threadId;
-      setItems((current) =>
-        current.map((row) =>
+    setTotal((current) => current + 1);
+    setItems((current) => {
+      let next = current;
+      if (replyTarget != null) {
+        const threadId = replyTarget.threadId;
+        next = next.map((row) =>
           row.id === threadId
             ? { ...row, reply_count: row.reply_count + 1 }
             : row,
-        ),
-      );
-      setThreads((current) => {
-        const thread = current[threadId];
-        if (thread == null) {
-          return current;
-        }
-        if (thread.nextAfterId != null) {
-          return {
-            ...current,
-            [threadId]: { ...thread, total: thread.total + 1 },
-          };
-        }
-        return {
-          ...current,
-          [threadId]: {
-            ...thread,
-            items: [...thread.items, created],
-            total: thread.total + 1,
-          },
-        };
-      });
-    }
+        );
+      }
+      if (nextAfterId == null) {
+        return [...next, created];
+      }
+      return next;
+    });
     setReplyTarget(null);
   }
 
-  async function confirmDelete(
-    comment: ReviewComment,
-    threadId: string | null,
-  ) {
+  async function confirmDelete(comment: ReviewComment) {
     setDeletePending(true);
     setError(null);
     const result = await deleteReviewComment(entryId, comment.id);
@@ -580,48 +533,32 @@ export function ReviewCommentsSheet({
       return;
     }
     setPendingDeleteId(null);
-    if (threadId == null) {
+    const threadId = threadIdFor(comment);
+    if (comment.parent_id == null) {
       const removed = 1 + comment.reply_count;
       onCountDelta(-removed);
-      setTotal((current) => Math.max(0, current - 1));
-      setItems((current) => current.filter((row) => row.id !== comment.id));
-      setThreads((current) => {
-        const next = { ...current };
-        delete next[comment.id];
-        return next;
-      });
-      setExpanded((current) => {
-        const next = new Set(current);
-        next.delete(comment.id);
-        return next;
-      });
+      setTotal((current) => Math.max(0, current - removed));
+      setItems((current) =>
+        current.filter(
+          (row) => row.id !== comment.id && row.parent_id !== comment.id,
+        ),
+      );
       if (replyTarget?.threadId === comment.id) {
         setReplyTarget(null);
       }
       return;
     }
     onCountDelta(-1);
+    setTotal((current) => Math.max(0, current - 1));
     setItems((current) =>
-      current.map((row) =>
-        row.id === threadId
-          ? { ...row, reply_count: Math.max(0, row.reply_count - 1) }
-          : row,
-      ),
+      current
+        .filter((row) => row.id !== comment.id)
+        .map((row) =>
+          row.id === threadId
+            ? { ...row, reply_count: Math.max(0, row.reply_count - 1) }
+            : row,
+        ),
     );
-    setThreads((current) => {
-      const thread = current[threadId];
-      if (thread == null) {
-        return current;
-      }
-      return {
-        ...current,
-        [threadId]: {
-          ...thread,
-          items: thread.items.filter((row) => row.id !== comment.id),
-          total: Math.max(0, thread.total - 1),
-        },
-      };
-    });
   }
 
   function onComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -804,93 +741,31 @@ export function ReviewCommentsSheet({
 
       {status === 'ready' && items.length > 0 ? (
         <ul className="space-y-5">
-          {items.map((comment) => {
-            const thread = threads[comment.id];
-            const isOpen = expanded.has(comment.id);
-            const replyLabel =
-              comment.reply_count === 1
-                ? 'View 1 reply'
-                : `View ${comment.reply_count} replies`;
-            return (
-              <li key={comment.id}>
-                <CommentRow
-                  comment={comment}
-                  indent={false}
-                  signedIn={signedIn}
-                  viewerUsername={viewerUsername}
-                  reviewOwnerUsername={reviewOwnerUsername}
-                  pendingDelete={pendingDeleteId === comment.id}
-                  deletePending={deletePending}
-                  onReply={() => {
-                    startReply(comment.id, comment.author.username);
-                  }}
-                  onAskDelete={() => {
-                    setPendingDeleteId(comment.id);
-                  }}
-                  onCancelDelete={() => {
-                    setPendingDeleteId(null);
-                  }}
-                  onConfirmDelete={() => {
-                    void confirmDelete(comment, null);
-                  }}
-                />
-                {comment.reply_count > 0 ? (
-                  <div className="mt-2 pl-9 sm:pl-10">
-                    <button
-                      type="button"
-                      className="text-sm text-muted underline-offset-2 hover:text-foreground hover:underline"
-                      onClick={() => {
-                        void expandThread(comment.id);
-                      }}
-                    >
-                      {isOpen ? 'Hide replies' : replyLabel}
-                    </button>
-                  </div>
-                ) : null}
-                {isOpen && thread == null ? (
-                  <p className="mt-2 pl-9 text-sm text-muted sm:pl-10">
-                    Loading replies…
-                  </p>
-                ) : null}
-                {isOpen && thread != null ? (
-                  <ul className="mt-3 space-y-4">
-                    {(thread?.items ?? []).map((reply) => (
-                      <li key={reply.id}>
-                        <CommentRow
-                          comment={reply}
-                          indent
-                          signedIn={signedIn}
-                          viewerUsername={viewerUsername}
-                          reviewOwnerUsername={reviewOwnerUsername}
-                          pendingDelete={pendingDeleteId === reply.id}
-                          deletePending={deletePending}
-                          onReply={() => {
-                            startReply(comment.id, reply.author.username);
-                          }}
-                          onAskDelete={() => {
-                            setPendingDeleteId(reply.id);
-                          }}
-                          onCancelDelete={() => {
-                            setPendingDeleteId(null);
-                          }}
-                          onConfirmDelete={() => {
-                            void confirmDelete(reply, comment.id);
-                          }}
-                        />
-                      </li>
-                    ))}
-                    <CommentWindowSentinel
-                      hasMore={thread?.nextAfterId != null}
-                      loadingMore={thread?.loadingMore === true}
-                      onLoadMore={() => {
-                        void loadMoreReplies(comment.id);
-                      }}
-                    />
-                  </ul>
-                ) : null}
-              </li>
-            );
-          })}
+          {items.map((comment) => (
+            <li key={comment.id}>
+              <CommentRow
+                comment={comment}
+                focused={focusedCommentId === comment.id}
+                signedIn={signedIn}
+                viewerUsername={viewerUsername}
+                reviewOwnerUsername={reviewOwnerUsername}
+                pendingDelete={pendingDeleteId === comment.id}
+                deletePending={deletePending}
+                onReply={() => {
+                  startReply(threadIdFor(comment), comment.author.username);
+                }}
+                onAskDelete={() => {
+                  setPendingDeleteId(comment.id);
+                }}
+                onCancelDelete={() => {
+                  setPendingDeleteId(null);
+                }}
+                onConfirmDelete={() => {
+                  void confirmDelete(comment);
+                }}
+              />
+            </li>
+          ))}
         </ul>
       ) : null}
 
@@ -899,7 +774,7 @@ export function ReviewCommentsSheet({
           hasMore={nextAfterId != null}
           loadingMore={loadingMore}
           onLoadMore={() => {
-            void loadMoreTop();
+            void loadMore();
           }}
         />
       ) : null}

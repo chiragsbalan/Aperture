@@ -42,6 +42,77 @@ DEPARTMENT_PRECEDENCE: tuple[str, ...] = (
     'Crew',
 )
 
+# Upcoming credit strength on one title. Lower tier wins. Known-for is only a
+# tiebreaker after the title role itself.
+_TIER_DIRECTION = 0
+_TIER_CREATION = 1
+_TIER_PRINCIPAL_ACTING = 2
+_TIER_PRINCIPAL_WRITING = 3
+_TIER_PRINCIPAL_PRODUCING = 4
+_TIER_MINOR_ACTING = 5
+_TIER_DEPARTMENT_HEAD = 6
+_TIER_CREW = 7
+_TIER_MINOR_CREW = 8
+
+_DIRECTION_JOBS = frozenset({'director', 'co-director'})
+_CREATION_JOBS = frozenset({'creator', 'series creator', 'co-creator', 'developer'})
+_PRINCIPAL_WRITING_JOBS = frozenset(
+    {
+        'writer',
+        'screenplay',
+        'teleplay',
+        'story',
+        'novel',
+        'comic book',
+        'adaptation',
+        'staff writer',
+    }
+)
+_PRINCIPAL_PRODUCING_JOBS = frozenset(
+    {
+        'producer',
+        'executive producer',
+        'co-producer',
+        'co-executive producer',
+        'series producer',
+    }
+)
+_DEPARTMENT_HEAD_JOBS = frozenset(
+    {
+        'director of photography',
+        'cinematographer',
+        'editor',
+        'production designer',
+        'costume designer',
+        'original music composer',
+        'casting',
+        'casting director',
+        'gaffer',
+        'lighting director',
+        'visual effects supervisor',
+        'sound designer',
+    }
+)
+_PRINCIPAL_JOB_RANK: dict[str, int] = {
+    'director': 0,
+    'co-director': 1,
+    'creator': 0,
+    'series creator': 0,
+    'co-creator': 1,
+    'writer': 0,
+    'screenplay': 0,
+    'teleplay': 0,
+    'story': 1,
+    'novel': 2,
+    'producer': 0,
+    'executive producer': 1,
+    'co-executive producer': 2,
+    'co-producer': 3,
+}
+_MINOR_JOB_MARKERS = ('assistant', 'intern', 'trainee', 'additional')
+_MINOR_ACTING_MARKERS = ('cameo', 'uncredited', 'guest')
+_MINOR_ACTING_BILLING = 10
+
 # Host allowlist for person social / homepage links (HTTPS only).
 _SOCIAL_HOSTS: dict[str, tuple[str, ...]] = {
     'imdb': ('www.imdb.com', 'imdb.com'),
@@ -395,6 +466,7 @@ def cards_from_pg_credits(credits: list[ContentCredit]) -> list[PersonTitleCard]
                 release_date=_content_release_date(item),
                 runtime_minutes=_content_runtime_minutes(item),
                 rating=_content_rating(item),
+                billing_order=getattr(credit, 'billing_order', None),
             )
         )
     return cards
@@ -441,6 +513,19 @@ def _parse_episode_count(row: dict[str, Any]) -> int | None:
     if count < 0:
         return None
     return count
+
+
+def _parse_billing_order(row: dict[str, Any]) -> int | None:
+    raw = row.get('order')
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        order = int(raw)
+    except (TypeError, ValueError):
+        return None
+    if order < 0:
+        return None
+    return order
 
 
 def _is_self_credit(character: str | None) -> bool:
@@ -725,6 +810,7 @@ def _parse_credit_row(
         rating=_rating_from_tmdb_row(row),
         genre_ids=_parse_genre_ids(row),
         episode_count=_parse_episode_count(row),
+        billing_order=_parse_billing_order(row) if credit_kind == 'cast' else None,
     )
 
 
@@ -837,10 +923,150 @@ def curate_combined_credits(
     return known_for, filmography
 
 
+def _credit_title_identity(card: PersonTitleCard) -> tuple[str, str] | None:
+    """Stable title identity for warm UUID or cold TMDb cards."""
+    if card.content_id is not None:
+        return (card.type, f'id:{card.content_id}')
+    if card.tmdb_id is not None:
+        return (card.type, f'tmdb:{card.tmdb_id}')
+    return None
+
+
+def _credit_department(card: PersonTitleCard) -> str:
+    if card.credit_kind == 'cast' or (card.department or '') == 'Acting':
+        return 'Acting'
+    dept = (card.department or '').strip()
+    return dept if dept else 'Crew'
+
+
+def _job_name(card: PersonTitleCard) -> str:
+    return (card.job or '').strip().lower()
+
+
+def _job_is_minor(job: str) -> bool:
+    return any(marker in job for marker in _MINOR_JOB_MARKERS)
+
+
+def _is_acting_credit(card: PersonTitleCard) -> bool:
+    return card.credit_kind == 'cast' or _credit_department(card) == 'Acting'
+
+
+def _is_minor_acting(card: PersonTitleCard) -> bool:
+    if _is_guest_appearance(card):
+        return True
+    character = (card.character or '').strip().lower()
+    if any(marker in character for marker in _MINOR_ACTING_MARKERS):
+        return True
+    billing = card.billing_order
+    return billing is not None and billing >= _MINOR_ACTING_BILLING
+
+
+def _credit_tier(card: PersonTitleCard) -> int:
+    """Return the title-role strength. Lower wins."""
+    if _is_acting_credit(card):
+        if _is_minor_acting(card):
+            return _TIER_MINOR_ACTING
+        return _TIER_PRINCIPAL_ACTING
+    job = _job_name(card)
+    dept = _credit_department(card)
+    if _job_is_minor(job):
+        return _TIER_MINOR_CREW
+    if job in _DIRECTION_JOBS or (dept == 'Directing' and job in ('', 'director')):
+        return _TIER_DIRECTION
+    if job in _CREATION_JOBS or dept == 'Creator':
+        return _TIER_CREATION
+    if job in _PRINCIPAL_WRITING_JOBS:
+        return _TIER_PRINCIPAL_WRITING
+    if job in _PRINCIPAL_PRODUCING_JOBS:
+        return _TIER_PRINCIPAL_PRODUCING
+    if job in _DEPARTMENT_HEAD_JOBS:
+        return _TIER_DEPARTMENT_HEAD
+    return _TIER_CREW
+
+
+def _credit_job_rank(card: PersonTitleCard) -> int:
+    if _is_acting_credit(card):
+        if card.billing_order is not None:
+            return card.billing_order
+        return 0
+    job = _job_name(card)
+    return _PRINCIPAL_JOB_RANK.get(job, 5)
+
+
+def pick_principal_credit_card(
+    cards: list[PersonTitleCard],
+    *,
+    known_for_department: str | None = None,
+) -> PersonTitleCard | None:
+    """Choose the credit Upcoming should name for one person on one title.
+
+    Rank the person's credits on this title by role strength: directing,
+    creating, principal acting, principal writing, principal producing, minor
+    acting, department heads, other crew, then assistant or additional jobs.
+    Known-for is only a tiebreaker when two credits have the same strength.
+    """
+    if not cards:
+        return None
+    preferred = (
+        known_for_department.strip() if isinstance(known_for_department, str) else ''
+    )
+
+    def sort_key(card: PersonTitleCard) -> tuple[int, int, int, float]:
+        known = 0 if preferred and _credit_department(card) == preferred else 1
+        return (
+            _credit_tier(card),
+            _credit_job_rank(card),
+            known,
+            -(card.popularity or 0.0),
+        )
+
+    return min(cards, key=sort_key)
+
+
+def card_enrich_dump(card: PersonTitleCard) -> dict[str, Any]:
+    """Serialize a title card for the enrich cache, including curation fields."""
+    data = card.model_dump(mode='json')
+    data['genre_ids'] = list(card.genre_ids)
+    if card.episode_count is not None:
+        data['episode_count'] = card.episode_count
+    if card.billing_order is not None:
+        data['billing_order'] = card.billing_order
+    return data
+
+
+def collapse_credit_titles(
+    cards: list[PersonTitleCard],
+    *,
+    known_for_department: str | None = None,
+) -> list[PersonTitleCard]:
+    """Keep one principal credit card per title, in first-seen title order."""
+    grouped: dict[tuple[str, str], list[PersonTitleCard]] = {}
+    order: list[tuple[str, str]] = []
+    for card in cards:
+        key = _credit_title_identity(card)
+        if key is None:
+            continue
+        if key not in grouped:
+            grouped[key] = []
+            order.append(key)
+        grouped[key].append(card)
+    out: list[PersonTitleCard] = []
+    for key in order:
+        picked = pick_principal_credit_card(
+            grouped[key],
+            known_for_department=known_for_department,
+        )
+        if picked is not None:
+            out.append(picked)
+    return out
+
+
 def unique_credit_titles(
     combined: dict[str, Any] | None,
+    *,
+    known_for_department: str | None = None,
 ) -> list[PersonTitleCard]:
-    """Return one card per movie/TV title from the full combined credit set."""
+    """Return one principal credit card per movie/TV title."""
     cast_rows: list[dict[str, Any]] = []
     crew_rows: list[dict[str, Any]] = []
     if isinstance(combined, dict):
@@ -851,21 +1077,18 @@ def unique_credit_titles(
         if isinstance(raw_crew, list):
             crew_rows = [r for r in raw_crew if isinstance(r, dict)]
 
-    out: list[PersonTitleCard] = []
-    seen: set[tuple[str, int]] = set()
+    parsed: list[PersonTitleCard] = []
     for row, kind in (
         *((row, 'crew') for row in crew_rows),
         *((row, 'cast') for row in cast_rows),
     ):
         card = _parse_credit_row(row, credit_kind=kind)
-        if card is None:
-            continue
-        key = _title_key(card)
-        if key is None or key in seen:
-            continue
-        seen.add(key)
-        out.append(card)
-    return out
+        if card is not None:
+            parsed.append(card)
+    return collapse_credit_titles(
+        parsed,
+        known_for_department=known_for_department,
+    )
 
 
 def enrich_doc_from_tmdb_payload(payload: dict[str, Any]) -> dict[str, Any]:
@@ -876,7 +1099,10 @@ def enrich_doc_from_tmdb_payload(payload: dict[str, Any]) -> dict[str, Any]:
         payload.get('combined_credits'),
         known_for_department=known_for_department,
     )
-    credit_titles = unique_credit_titles(payload.get('combined_credits'))
+    credit_titles = unique_credit_titles(
+        payload.get('combined_credits'),
+        known_for_department=known_for_department,
+    )
     also_known_as = also_known_as_capped(payload.get('also_known_as'))
     socials = socials_from_external_ids(
         payload.get('external_ids')
@@ -900,9 +1126,9 @@ def enrich_doc_from_tmdb_payload(payload: dict[str, Any]) -> dict[str, Any]:
         ),
         'also_known_as': also_known_as,
         'socials': [s.model_dump(mode='json') for s in socials],
-        'known_for': [c.model_dump(mode='json') for c in known_for],
-        'filmography': [c.model_dump(mode='json') for c in filmography],
-        'credit_titles': [c.model_dump(mode='json') for c in credit_titles],
+        'known_for': [card_enrich_dump(c) for c in known_for],
+        'filmography': [card_enrich_dump(c) for c in filmography],
+        'credit_titles': [card_enrich_dump(c) for c in credit_titles],
     }
 
 
@@ -978,6 +1204,6 @@ def pg_fallback_enrich_fields(person: Person) -> dict[str, Any]:
         'known_for_department': None,
         'also_known_as': [],
         'socials': [],
-        'known_for': [c.model_dump(mode='json') for c in known_for],
-        'filmography': [c.model_dump(mode='json') for c in cards],
+        'known_for': [card_enrich_dump(c) for c in known_for],
+        'filmography': [card_enrich_dump(c) for c in cards],
     }

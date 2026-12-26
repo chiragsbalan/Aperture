@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.content_refs import to_db_content_type, to_public_content_type
 from app.core.cache import CacheBackendError, get_cache
 from app.core.config import Settings
+from app.metadata import repository as metadata_repository
 from app.metadata import service as metadata_service
+from app.metadata.images import InvalidImagePathError, tmdb_image_url
 from app.upcoming import repository as upcoming_repository
 from app.upcoming.cache_keys import (
     upcoming_calendar_key,
@@ -39,6 +41,7 @@ from app.upcoming.schemas import (
     UpcomingDatedMonth,
     UpcomingDay,
     UpcomingItem,
+    UpcomingPerson,
     UpcomingRailResponse,
 )
 from app.users import repository as users_repository
@@ -89,6 +92,13 @@ async def _owner_user_id(
     if profile is None:
         raise ProfileRequiredError('profile not found')
     return profile.id
+
+
+def _joined_year(created_at: datetime) -> int:
+    """Return the UTC year the profile was created."""
+    if created_at.tzinfo is None:
+        return created_at.year
+    return created_at.astimezone(UTC).year
 
 
 def _db_kind(public_type: TrackPublicType) -> str:
@@ -244,7 +254,18 @@ def _item_from_assembled(row: AssembledTitle) -> UpcomingItem:
         date=row.air_date,
         episode=row.episode,
         via_person_id=row.via_person_id,
+        via_person_name=row.via_person_name,
+        via_person_job=row.via_person_job,
+        via_person_department=row.via_person_department,
+        via_person_credit_kind=row.via_person_credit_kind,
     )
+
+
+def _profile_url(path: str | None) -> str | None:
+    try:
+        return tmdb_image_url(path, size='w185')
+    except InvalidImagePathError:
+        return None
 
 
 async def _refresh_stale_tracked_tv(
@@ -288,7 +309,7 @@ async def _assemble_for_owner(
     *,
     owner_id: uuid.UUID,
     settings: Settings | None,
-) -> tuple[list[AssembledTitle], bool]:
+) -> tuple[list[AssembledTitle], list[UpcomingPerson], bool]:
     today = utc_today()
     tracks = await upcoming_repository.list_tracks(session, owner_user_id=owner_id)
     title_refs: list[tuple[str, uuid.UUID]] = []
@@ -310,6 +331,9 @@ async def _assemble_for_owner(
             str,
             str | None,
             date | None,
+            str | None,
+            str | None,
+            str | None,
         ]
     ] = []
     tmdb_refs: list[tuple[str, int]] = []
@@ -334,6 +358,9 @@ async def _assemble_for_owner(
                     card.title,
                     card.poster_url,
                     credit_date,
+                    card.job,
+                    card.department,
+                    card.credit_kind,
                 )
             )
             if card.content_id is None and card.tmdb_id is not None:
@@ -352,6 +379,9 @@ async def _assemble_for_owner(
             str,
             str | None,
             date | None,
+            str | None,
+            str | None,
+            str | None,
         ]
     ] = []
     for (
@@ -362,12 +392,26 @@ async def _assemble_for_owner(
         title,
         poster_url,
         credit_date,
+        job,
+        department,
+        credit_kind,
     ) in person_cards:
         warm_id = content_id
         if warm_id is None and tmdb_id is not None:
             warm_id = mapped.get((kind, tmdb_id))
         resolved_person.append(
-            (person_id, kind, warm_id, tmdb_id, title, poster_url, credit_date)
+            (
+                person_id,
+                kind,
+                warm_id,
+                tmdb_id,
+                title,
+                poster_url,
+                credit_date,
+                job,
+                department,
+                credit_kind,
+            )
         )
         if warm_id is not None:
             db_type = 'tv_show' if kind == 'tv' else 'movie'
@@ -432,6 +476,15 @@ async def _assemble_for_owner(
                 )
             )
 
+    people_rows = await metadata_repository.get_people_by_ids(
+        session,
+        person_ids,
+    )
+    people_by_id = {row.id: row for row in people_rows}
+    person_titles: dict[uuid.UUID, list[AssembledTitle]] = {
+        person_id: [] for person_id in person_ids
+    }
+
     for (
         person_id,
         kind,
@@ -440,55 +493,87 @@ async def _assemble_for_owner(
         title,
         poster_url,
         credit_date,
+        job,
+        department,
+        credit_kind,
     ) in resolved_person:
-        if content_id is not None and content_id in tracked_title_ids:
-            continue
         snap = snapshots.get(content_id) if content_id is not None else None
+        person = people_by_id.get(person_id)
+        person_name = person.name if person is not None else None
         if kind == 'movie':
-            assembled.append(
-                replace(
-                    assemble_movie(
-                        content_id=content_id,
-                        tmdb_id=tmdb_id,
-                        title=snap.title if snap is not None else title,
-                        poster_url=(
-                            snap.poster_url if snap is not None else poster_url
-                        ),
-                        release_date=(
-                            snap.movie_release_date if snap is not None else credit_date
-                        ),
-                        today=today,
+            row = replace(
+                assemble_movie(
+                    content_id=content_id,
+                    tmdb_id=tmdb_id,
+                    title=snap.title if snap is not None else title,
+                    poster_url=(snap.poster_url if snap is not None else poster_url),
+                    release_date=(
+                        snap.movie_release_date if snap is not None else credit_date
                     ),
-                    via_person_id=person_id,
-                )
+                    today=today,
+                ),
+                via_person_id=person_id,
+                via_person_name=person_name,
+                via_person_job=job,
+                via_person_department=department,
+                via_person_credit_kind=credit_kind,
             )
         else:
-            assembled.append(
-                replace(
-                    assemble_tv(
-                        content_id=content_id,
-                        tmdb_id=tmdb_id,
-                        title=snap.title if snap is not None else title,
-                        poster_url=(
-                            snap.poster_url if snap is not None else poster_url
-                        ),
-                        next_air_date=(
-                            snap.tv_next_air_date if snap is not None else None
-                        ),
-                        status=snap.tv_status if snap is not None else None,
-                        season_number=(
-                            snap.tv_next_season_number if snap is not None else None
-                        ),
-                        episode_number=(
-                            snap.tv_next_episode_number if snap is not None else None
-                        ),
-                        credit_date=credit_date,
-                        today=today,
+            row = replace(
+                assemble_tv(
+                    content_id=content_id,
+                    tmdb_id=tmdb_id,
+                    title=snap.title if snap is not None else title,
+                    poster_url=(snap.poster_url if snap is not None else poster_url),
+                    next_air_date=(snap.tv_next_air_date if snap is not None else None),
+                    status=snap.tv_status if snap is not None else None,
+                    season_number=(
+                        snap.tv_next_season_number if snap is not None else None
                     ),
-                    via_person_id=person_id,
-                )
+                    episode_number=(
+                        snap.tv_next_episode_number if snap is not None else None
+                    ),
+                    credit_date=credit_date,
+                    today=today,
+                ),
+                via_person_id=person_id,
+                via_person_name=person_name,
+                via_person_job=job,
+                via_person_department=department,
+                via_person_credit_kind=credit_kind,
             )
-    return merge_titles(assembled), degraded
+        if not row.omit:
+            person_titles[person_id].append(row)
+        if content_id is not None and content_id in tracked_title_ids:
+            continue
+        assembled.append(row)
+
+    people: list[UpcomingPerson] = []
+    for person_id in person_ids:
+        person = people_by_id.get(person_id)
+        if person is None:
+            continue
+        titles = merge_titles(person_titles[person_id])
+        if not titles:
+            continue
+        titles.sort(
+            key=lambda item: (
+                item.air_date is None,
+                item.air_date or date.max,
+                item.title.lower(),
+                item.merge_key,
+            )
+        )
+        people.append(
+            UpcomingPerson(
+                id=person.id,
+                name=person.name,
+                profile_url=_profile_url(person.profile_path),
+                items=[_item_from_assembled(item) for item in titles],
+            )
+        )
+    people.sort(key=lambda row: row.name.lower())
+    return merge_titles(assembled), people, degraded
 
 
 async def get_calendar(
@@ -515,12 +600,17 @@ async def get_calendar(
     if cached:
         return UpcomingCalendarResponse.model_validate_json(cached)
 
-    items, degraded = await _assemble_for_owner(
+    owner = await users_repository.get_user_by_id(session, owner_id)
+    joined_year = (
+        _joined_year(owner.created_at) if owner is not None else utc_today().year
+    )
+    items, people, degraded = await _assemble_for_owner(
         session,
         owner_id=owner_id,
         settings=settings,
     )
     days_map, tba = items_for_month(items, year=year, month=month)
+    tba = [item for item in tba if item.via_person_id is None]
     nearest = nearest_dated_month(items, today=utc_today())
     year_span = dated_year_span(items)
     payload = UpcomingCalendarResponse(
@@ -535,6 +625,7 @@ async def get_calendar(
             for day in sorted(days_map)
         ],
         tba=[_item_from_assembled(item) for item in tba],
+        people=people,
         nearest_dated_year=nearest[0] if nearest is not None else None,
         nearest_dated_month=nearest[1] if nearest is not None else None,
         dated_year_min=year_span[0] if year_span is not None else None,
@@ -543,6 +634,7 @@ async def get_calendar(
             UpcomingDatedMonth(year=dated_year, month=dated_month)
             for dated_year, dated_month in dated_months(items)
         ],
+        joined_year=joined_year,
         degraded=degraded,
     )
     ttl = DEGRADED_TTL_SECONDS if degraded else CALENDAR_TTL_SECONDS
@@ -572,7 +664,7 @@ async def get_rail(
     if cached:
         return UpcomingRailResponse.model_validate_json(cached)
 
-    items, degraded = await _assemble_for_owner(
+    items, _people, degraded = await _assemble_for_owner(
         session,
         owner_id=owner_id,
         settings=settings,

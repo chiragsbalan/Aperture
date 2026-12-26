@@ -260,6 +260,7 @@ export function TitleAtmosphere({
 
   return (
     <div
+      data-title-atmosphere=""
       data-title-contrast={contrast}
       // Re-bind ``color`` to the local token so inheritance does not keep the
       // app-theme computed color from ``body`` (light fg stays black otherwise).

@@ -2,7 +2,7 @@
  * @fileoverview Filmography headings for every TMDb department and job.
  */
 
-const PHRASE_BY_PROFESSION: Record<string, string> = {
+export const PHRASE_BY_PROFESSION: Record<string, string> = {
   '"A" Camera Operator': 'shot by',
   '"B" Camera Operator': 'shot by',
   '"C" Camera Operator': 'shot by',
@@ -953,6 +953,24 @@ function headingForPhrase(personName: string, phrase: string): string {
     return `Titles with ${personName} on the crew`;
   }
   return `Titles ${phrase} ${personName}`;
+}
+
+/** Credit phrase such as starring or directed by for one profession. */
+export function creditPhraseForProfession(
+  job?: string | null,
+  department?: string | null,
+  creditKind?: string | null,
+): string {
+  const keys = [job, department, creditKind === 'cast' ? 'Acting' : null];
+  for (const key of keys) {
+    if (key != null && key !== '' && PHRASE_BY_PROFESSION[key] != null) {
+      return PHRASE_BY_PROFESSION[key];
+    }
+  }
+  if (creditKind === 'cast') {
+    return 'starring';
+  }
+  return 'with';
 }
 
 /** Section title for the filmography profession filter. */

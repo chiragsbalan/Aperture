@@ -26,6 +26,7 @@ from app.metadata.images import InvalidImagePathError, tmdb_image_url
 from app.metadata.models import Person
 from app.metadata.person_enrichment import (
     MAX_KNOWN_FOR,
+    card_enrich_dump,
     cards_from_cached,
     departments_from_cards,
     enrich_doc_from_tmdb_payload,
@@ -170,9 +171,9 @@ async def _map_enrich_doc(
     )
     return {
         **doc,
-        'known_for': [c.model_dump(mode='json') for c in known_for],
-        'filmography': [c.model_dump(mode='json') for c in filmography],
-        'credit_titles': [c.model_dump(mode='json') for c in credit_titles],
+        'known_for': [card_enrich_dump(c) for c in known_for],
+        'filmography': [card_enrich_dump(c) for c in filmography],
+        'credit_titles': [card_enrich_dump(c) for c in credit_titles],
     }
 
 

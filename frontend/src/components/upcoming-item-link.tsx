@@ -1,17 +1,13 @@
 'use client';
 
-import Link from 'next/link';
 import { type ReactNode } from 'react';
 
 import { CatalogPoster } from '@/components/catalog-poster';
 import { TitleNavPoster } from '@/components/title-nav-poster';
-import { upcomingViaPersonId, type UpcomingItem } from '@/lib/upcoming';
+import { type UpcomingItem } from '@/lib/upcoming';
 
 /**
- * Full-row Upcoming hit target.
- *
- * Direct title tracks morph to the title page. Person-sourced titles open
- * the tracked person instead.
+ * Full-row Upcoming hit target. Movie and TV posters open the title page.
  */
 export function UpcomingItemLink({
   item,
@@ -28,32 +24,6 @@ export function UpcomingItemLink({
   sizes: string;
   children?: ReactNode;
 }) {
-  const personId = upcomingViaPersonId(item);
-  if (personId != null) {
-    const poster = (
-      <CatalogPoster
-        url={item.poster_url}
-        alt=""
-        sizes={sizes}
-        emptyLabel="TBA"
-      />
-    );
-    return (
-      <Link
-        href={`/people/${personId}`}
-        aria-label={ariaLabel}
-        className={className}
-      >
-        {posterFrameClassName != null ? (
-          <div className={posterFrameClassName}>{poster}</div>
-        ) : (
-          poster
-        )}
-        {children}
-      </Link>
-    );
-  }
-
   const hasTitleTarget =
     (item.id != null && item.id !== '') ||
     (item.tmdb_id != null && item.tmdb_id > 0);

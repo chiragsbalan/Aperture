@@ -230,6 +230,11 @@ class CommentResponse(BaseModel):
     reply_count: int = 0
     reply_to: CommentReplyTo | None = None
     mentions: list[CommentMention] = Field(default_factory=list)
+    parent_id: uuid.UUID | None = None
+
+
+class CommentDetailResponse(CommentResponse):
+    """One comment plus its thread parent, for deep links."""
 
 
 class CommentWindowResponse(BaseModel):

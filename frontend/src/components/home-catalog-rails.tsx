@@ -112,7 +112,6 @@ export function HomeCatalogRails({
         <HomeUpcomingShelf
           items={shelves.upcoming}
           failed={shelves.upcomingFailed}
-          degraded={shelves.upcomingDegraded}
         />
       </div>
     </div>

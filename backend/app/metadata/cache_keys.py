@@ -34,8 +34,8 @@ def person_detail_key(person_id: uuid.UUID) -> str:
 
 def person_enrichment_key(person_id: uuid.UUID) -> str:
     """Volatile person chrome (filmography / socials / also_known_as)."""
-    # v6: known_for ranks principal roles before guest appearances.
-    return f'meta:person:enrich:v6:{person_id}'
+    # v9: credit_titles rank every role on the title by generic strength.
+    return f'meta:person:enrich:v9:{person_id}'
 
 
 def person_enrich_lock_key(person_id: uuid.UUID) -> str:

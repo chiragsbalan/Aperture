@@ -20,6 +20,7 @@ from app.library import rating_stats as rating_stats_service
 from app.library import repository as library_repository
 from app.library.models import ReviewComment, WatchEntry
 from app.library.schemas import (
+    CommentDetailResponse,
     CommentMention,
     CommentReplyTo,
     CommentResponse,
@@ -1076,6 +1077,7 @@ async def _comment_responses(
                 reply_count=int(row.reply_count),
                 reply_to=reply_to,
                 mentions=mention_items,
+                parent_id=row.parent_id,
             )
         )
     return items
@@ -1111,6 +1113,7 @@ async def list_review_comments(
     limit: int,
     after_id: uuid.UUID | None = None,
     parent_id: uuid.UUID | None = None,
+    flat: bool = False,
 ) -> CommentWindowResponse:
     """Public keyset window of comments or replies on an eligible review."""
     entry = await _require_eligible_title_review(
@@ -1135,16 +1138,15 @@ async def list_review_comments(
             session,
             comment_id=after_id,
         )
-        if (
-            cursor is None
-            or cursor.watch_entry_id != entry.id
-            or cursor.parent_id != parent_id
-        ):
+        if cursor is None or cursor.watch_entry_id != entry.id:
+            raise CommentNotFoundError('comment not found')
+        if not flat and cursor.parent_id != parent_id:
             raise CommentNotFoundError('comment not found')
     total = await library_repository.count_review_comments(
         session,
         watch_entry_id=entry.id,
         parent_id=parent_id,
+        flat=flat,
     )
     rows = await library_repository.list_review_comment_window(
         session,
@@ -1152,6 +1154,7 @@ async def list_review_comments(
         parent_id=parent_id,
         after_id=after_id,
         limit=limit + 1,
+        flat=flat,
     )
     has_more = len(rows) > limit
     window = rows[:limit]
@@ -1161,6 +1164,43 @@ async def list_review_comments(
         items=items,
         total=total,
         next_after_id=next_after_id,
+    )
+
+
+async def get_review_comment(
+    session: AsyncSession,
+    *,
+    content_type: str,
+    content_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    comment_id: uuid.UUID,
+) -> CommentDetailResponse:
+    """Public read of one live comment on an eligible review."""
+    entry = await _require_eligible_title_review(
+        session,
+        content_type=content_type,
+        content_id=content_id,
+        entry_id=entry_id,
+    )
+    row = await library_repository.get_review_comment(
+        session,
+        comment_id=comment_id,
+    )
+    if row is None or row.watch_entry_id != entry.id:
+        raise CommentNotFoundError('comment not found')
+    items = await _comment_responses(session, [row])
+    if not items:
+        raise CommentNotFoundError('comment not found')
+    payload = items[0]
+    return CommentDetailResponse(
+        id=payload.id,
+        body=payload.body,
+        created_at=payload.created_at,
+        author=payload.author,
+        reply_count=payload.reply_count,
+        reply_to=payload.reply_to,
+        mentions=payload.mentions,
+        parent_id=payload.parent_id,
     )
 
 

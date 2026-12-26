@@ -14,6 +14,7 @@ import {
 import { useAuth } from '@/components/auth-provider';
 import { CatalogTrackButton } from '@/components/catalog-track-button';
 import { localTodayIsoDate } from '@/lib/iso_date';
+import { titleReleaseTrackable } from '@/lib/upcoming';
 import {
   addCustomListItem,
   addLibraryItem,
@@ -100,26 +101,6 @@ function HeartIcon({ filled }: { filled: boolean }) {
   );
 }
 
-function ListIcon({ filled }: { filled: boolean }) {
-  return (
-    <svg
-      width="28"
-      height="28"
-      viewBox="0 0 24 24"
-      fill={filled ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-      className="h-7 w-7 sm:h-8 sm:w-8"
-    >
-      {/* Hollow plus — outline of a thick cross, not two thin strokes. */}
-      <path d="M9.25 4.75h5.5v4.5h4.5v5.5h-4.5v4.5h-5.5v-4.5h-4.5v-5.5h4.5z" />
-    </svg>
-  );
-}
-
 function LoggedIcon({ filled }: { filled: boolean }) {
   return (
     <svg
@@ -144,12 +125,11 @@ function LoggedIcon({ filled }: { filled: boolean }) {
   );
 }
 
-type ActionTone = 'watchlist' | 'favorites' | 'lists' | 'log';
+type ActionTone = 'watchlist' | 'favorites' | 'log';
 
 const ACTION_TONE_CLASS: Record<ActionTone, string> = {
   watchlist: 'library-action-watchlist',
   favorites: 'library-action-favorites',
-  lists: 'library-action-lists',
   log: 'library-action-log',
 };
 
@@ -222,15 +202,19 @@ function ActionIconButton({
 }
 
 /**
- * Title-page library controls: icon toggles for watchlist / favorites /
- * custom lists, plus a Log watch dialog that creates a diary entry.
+ * Title-page library controls: Log watch, favorites, and a bookmark sheet
+ * for Watchlist plus custom lists.
  */
 export function LibraryActions({
   contentType,
   contentId,
+  releaseDate = null,
+  status = null,
 }: {
   contentType: string;
   contentId: string;
+  releaseDate?: string | null;
+  status?: string | null;
 }) {
   const { status: sessionStatus, clearAuth } = useAuth();
   const libraryType = toLibraryContentType(contentType);
@@ -261,6 +245,7 @@ export function LibraryActions({
   const [diaryMessage, setDiaryMessage] = useState<string | null>(null);
   const loadGeneration = useRef(0);
   const inAnyList = Object.values(listMembership).some(Boolean);
+  const savedToLibrary = inWatchlist || inAnyList;
 
   useEffect(() => {
     if (libraryType == null) {
@@ -405,7 +390,7 @@ export function LibraryActions({
     }
   }
 
-  async function openAddToList() {
+  async function openSaveSheet() {
     if (libraryType == null) {
       return;
     }
@@ -415,14 +400,24 @@ export function LibraryActions({
       fetchMyCustomLists(),
       fetchCustomListsMembership(libraryType, contentId),
     ]);
-    setPending(null);
     if (!listsResult.ok || !membershipResult.ok) {
+      setPending(null);
       setError('Could not load your lists.');
       return;
     }
     setLists(listsResult.lists);
     setListMembership(membershipResult.membership);
     setListItemIds(membershipResult.itemIds);
+    if (!inWatchlist) {
+      const added = await addLibraryItem('watchlist', libraryType, contentId);
+      if (!added.ok) {
+        setPending(null);
+        setError(added.error);
+        return;
+      }
+      setInWatchlist(true);
+    }
+    setPending(null);
     setListsSheetMounted(true);
     setListsDialogOpen(true);
   }
@@ -608,28 +603,17 @@ export function LibraryActions({
           <span className="sr-only">Loading library actions…</span>
         ) : null}
         <ActionIconButton
-          label={
-            signedOut
-              ? 'Log in to add to watchlist'
-              : inWatchlist
-                ? 'Remove from watchlist'
-                : 'Add to watchlist'
-          }
-          tone="watchlist"
-          active={inWatchlist}
-          pressed={signedOut ? false : inWatchlist}
-          busy={membershipLoading || pending === 'watchlist'}
-          disabled={signedOut ? false : controlsDisabled}
-          href={signedOut ? loginHref : undefined}
-          onClick={
-            signedOut
-              ? undefined
-              : () => {
-                  void toggle('watchlist', inWatchlist, setInWatchlist);
-                }
-          }
+          label="Log watch"
+          tone="log"
+          active={watchLogged}
+          hasPopup="dialog"
+          expanded={logDialogOpen}
+          busy={membershipLoading || pending === 'diary'}
+          disabled={controlsDisabled}
+          onClick={openLogWatch}
+          onIntent={prefetchLibrarySheets}
         >
-          <BookmarkIcon filled={inWatchlist} />
+          <LoggedIcon filled={watchLogged} />
         </ActionIconButton>
         <ActionIconButton
           label={
@@ -658,48 +642,43 @@ export function LibraryActions({
         <ActionIconButton
           label={
             signedOut
-              ? 'Log in to add to a list'
-              : inAnyList
-                ? 'Manage lists'
-                : 'Add to list'
+              ? 'Log in to save this title'
+              : savedToLibrary
+                ? 'Manage saved lists'
+                : 'Save to lists'
           }
-          tone="lists"
-          active={inAnyList}
+          tone="watchlist"
+          active={savedToLibrary}
           hasPopup={signedOut ? undefined : 'dialog'}
           expanded={signedOut ? undefined : listsDialogOpen}
-          busy={membershipLoading || pending === 'lists'}
+          busy={
+            membershipLoading || pending === 'lists' || pending === 'watchlist'
+          }
           disabled={signedOut ? false : controlsDisabled}
           href={signedOut ? loginHref : undefined}
           onClick={
             signedOut
               ? undefined
               : () => {
-                  void openAddToList();
+                  void openSaveSheet();
                 }
           }
           onIntent={prefetchLibrarySheets}
         >
-          <ListIcon filled={inAnyList} />
+          <BookmarkIcon filled={savedToLibrary} />
         </ActionIconButton>
-        <ActionIconButton
-          label="Log watch"
-          tone="log"
-          active={watchLogged}
-          hasPopup="dialog"
-          expanded={logDialogOpen}
-          busy={membershipLoading || pending === 'diary'}
-          disabled={controlsDisabled}
-          onClick={openLogWatch}
-          onIntent={prefetchLibrarySheets}
-        >
-          <LoggedIcon filled={watchLogged} />
-        </ActionIconButton>
-        <CatalogTrackButton
-          type={libraryType}
-          id={contentId}
-          compact
-          onError={setError}
-        />
+        {titleReleaseTrackable({
+          kind: libraryType,
+          releaseDate,
+          status,
+        }) ? (
+          <CatalogTrackButton
+            type={libraryType}
+            id={contentId}
+            compact
+            onError={setError}
+          />
+        ) : null}
       </div>
       {diaryMessage ? (
         <p className="text-sm text-muted" role="status">
@@ -722,10 +701,14 @@ export function LibraryActions({
             setListsDialogOpen(false);
             setListsSheetMounted(false);
           }}
+          inWatchlist={inWatchlist}
           lists={lists}
           listMembership={listMembership}
-          pending={pending === 'lists'}
+          pending={pending === 'lists' || pending === 'watchlist'}
           error={error}
+          onToggleWatchlist={() => {
+            void toggle('watchlist', inWatchlist, setInWatchlist);
+          }}
           onToggleList={(list) => {
             void toggleListMembership(list);
           }}

@@ -220,6 +220,7 @@ export function PersonDetailSkeleton() {
         <SkeletonPoster className="catalog-detail-hero-art" />
         <div className="catalog-detail-hero-heading space-y-3 sm:space-y-4">
           <SkeletonBlock className="h-8 w-48 max-w-full rounded-sm sm:h-10 sm:w-72" />
+          <SkeletonBlock className="h-8 w-8 shrink-0 rounded-sm sm:h-9 sm:w-9" />
           <SkeletonBlock className="h-3 w-28 rounded-sm" />
           <SkeletonBlock className="h-3 w-40 rounded-sm" />
         </div>

@@ -1060,12 +1060,14 @@ async def get_person_upcoming_credits(
     """Return person credit titles for Upcoming expansion.
 
     Uses cached enrich ``credit_titles`` when present, else cached
-    filmography, else Postgres credits. Does not live-fetch TMDb.
+    filmography, else Postgres credits. Collapses each title to the
+    person's principal credit. Does not live-fetch TMDb.
     The second value is True when the result is a degraded fallback.
     """
     from app.metadata.person_detail import _is_neg, _load_enrich_doc
     from app.metadata.person_enrichment import (
         cards_from_cached,
+        collapse_credit_titles,
         pg_fallback_enrich_fields,
     )
 
@@ -1075,11 +1077,15 @@ async def get_person_upcoming_credits(
     cached = await _load_enrich_doc(person_id)
     degraded = False
     cards: list[PersonTitleCard] = []
+    known_for_department: str | None = None
     if cached is not None and not _is_neg(cached):
         raw = cached.get('credit_titles')
         if not isinstance(raw, list) or not raw:
             raw = cached.get('filmography')
         cards = cards_from_cached(raw if isinstance(raw, list) else None)
+        raw_kfd = cached.get('known_for_department')
+        if isinstance(raw_kfd, str) and raw_kfd.strip():
+            known_for_department = raw_kfd.strip()
     if not cards:
         fallback = pg_fallback_enrich_fields(person)
         cards = cards_from_cached(
@@ -1088,7 +1094,13 @@ async def get_person_upcoming_credits(
             else None
         )
         degraded = True
-    return cards, degraded
+    return (
+        collapse_credit_titles(
+            cards,
+            known_for_department=known_for_department,
+        ),
+        degraded,
+    )
 
 
 async def get_content_summaries(

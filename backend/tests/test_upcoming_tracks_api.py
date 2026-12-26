@@ -192,6 +192,8 @@ def test_calendar_includes_future_movie_and_omits_past(
     assert body['dated_year_min'] == future.year
     assert body['dated_year_max'] == future.year
     assert {'year': future.year, 'month': future.month} in body['dated_months']
+    assert isinstance(body['joined_year'], int)
+    assert body['joined_year'] <= future.year
 
     rail = api_client.get(
         '/api/v1/me/upcoming/rail',
@@ -401,3 +403,30 @@ def test_soft_deleted_user_purges_tracks(
             await conn.close()
 
     assert asyncio.run(_soft_delete()) == 0
+
+
+@pytest.mark.integration
+def test_calendar_lists_tracked_people_separately_from_tba(
+    api_client: TestClient,
+    seeded_ids: dict[str, uuid.UUID],
+) -> None:
+    token, _username = _register(api_client)
+    person_id = str(seeded_ids['person'])
+    tracked = api_client.post(
+        '/api/v1/me/upcoming/tracks',
+        headers=_auth(token),
+        json={'type': 'person', 'id': person_id},
+    )
+    assert tracked.status_code == 204, tracked.text
+
+    today = date.today()
+    calendar = api_client.get(
+        '/api/v1/me/upcoming/calendar',
+        headers=_auth(token),
+        params={'year': today.year, 'month': today.month},
+    )
+    assert calendar.status_code == 200, calendar.text
+    body = calendar.json()
+    people = body.get('people') or []
+    assert any(row['id'] == person_id for row in people)
+    assert all(item.get('via_person_id') is None for item in body['tba'])

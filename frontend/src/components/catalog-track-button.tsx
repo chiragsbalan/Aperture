@@ -32,7 +32,7 @@ function CalendarIcon({ filled }: { filled: boolean }) {
 }
 
 /**
- * Calendar icon that tracks a movie, TV show, or person for Upcoming.
+ * Calendar icon that tracks a movie or TV show for Upcoming.
  */
 export function CatalogTrackButton({
   type,

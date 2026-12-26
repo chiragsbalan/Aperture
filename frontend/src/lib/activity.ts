@@ -28,6 +28,8 @@ export interface ActivityEvent {
   watched_at: string | null;
   contains_spoilers: boolean;
   review_entry_id: string | null;
+  comment_id: string | null;
+  comment_parent_id: string | null;
 }
 
 export interface ActivityPage {
@@ -86,6 +88,61 @@ export function activityAction(item: ActivityEvent): string {
       return `commented on ${ownerName(item)}'s review of ${title}`;
     default:
       return 'was active';
+  }
+}
+
+function titleHref(item: ActivityEvent): string | null {
+  if (item.content == null) {
+    return null;
+  }
+  return item.content.type === 'tv'
+    ? `/tv/${item.content.id}`
+    : `/movies/${item.content.id}`;
+}
+
+function reviewHref(
+  item: ActivityEvent,
+  options: { commentId?: string | null } = {},
+): string | null {
+  const base = titleHref(item);
+  if (base == null || item.review_entry_id == null) {
+    return base;
+  }
+  const params = new URLSearchParams({ review: item.review_entry_id });
+  if (options.commentId != null && options.commentId !== '') {
+    params.set('comment', options.commentId);
+  }
+  return `${base}?${params.toString()}`;
+}
+
+/** Destination for a row click that is not an inline person, title, or list link. */
+export function activityDestination(item: ActivityEvent): string | null {
+  switch (item.verb) {
+    case 'watched':
+    case 'rated':
+    case 'watchlisted':
+      return titleHref(item);
+    case 'reviewed':
+    case 'liked':
+    case 'disliked':
+      return reviewHref(item);
+    case 'commented':
+      return reviewHref(item, { commentId: item.comment_id });
+    case 'listed':
+      if (item.content != null) {
+        return titleHref(item);
+      }
+      if (item.list != null) {
+        return `/lists/${encodeURIComponent(item.list.id)}`;
+      }
+      return null;
+    case 'followed':
+      if (item.target_user == null) {
+        return null;
+      }
+      return `/u/${encodeURIComponent(item.target_user.username)}`;
+    default:
+      return titleHref(item);
   }
 }
 

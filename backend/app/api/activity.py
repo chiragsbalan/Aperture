@@ -272,6 +272,8 @@ def _hydrate_event(
                 rating_value = float(entry.rating)
             watched_value = entry.watched_at.isoformat()
 
+    comment_id = None
+    comment_parent_id = None
     if event.object_type in {OBJECT_REVIEW_VOTE, OBJECT_REVIEW_COMMENT}:
         if entry_id is None:
             return None
@@ -285,8 +287,11 @@ def _hydrate_event(
             return None
         spoilers = bool(parent.contains_spoilers)
         if event.object_type == OBJECT_REVIEW_COMMENT:
-            if comments.get(event.object_id) is None:
+            comment = comments.get(event.object_id)
+            if comment is None:
                 return None
+            comment_id = event.object_id
+            comment_parent_id = comment.parent_id
 
     occurred_at = event.occurred_at
     if not isinstance(occurred_at, datetime):
@@ -305,4 +310,6 @@ def _hydrate_event(
         watched_at=watched_value,
         contains_spoilers=spoilers,
         review_entry_id=entry_id,
+        comment_id=comment_id,
+        comment_parent_id=comment_parent_id,
     )

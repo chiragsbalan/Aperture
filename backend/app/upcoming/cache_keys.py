@@ -18,7 +18,7 @@ def upcoming_calendar_key(
     month: int,
 ) -> str:
     """Derived month calendar for one user."""
-    return f'upcoming:cal:v4:{user_id}:{generation}:{year:04d}-{month:02d}'
+    return f'upcoming:cal:v9:{user_id}:{generation}:{year:04d}-{month:02d}'
 
 
 def upcoming_rail_key(
@@ -28,4 +28,4 @@ def upcoming_rail_key(
     limit: int,
 ) -> str:
     """Derived home-rail payload for one user."""
-    return f'upcoming:rail:v2:{user_id}:{generation}:{limit}'
+    return f'upcoming:rail:v6:{user_id}:{generation}:{limit}'

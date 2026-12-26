@@ -14,24 +14,45 @@ interface LibraryAddToListSheetProps {
   onClose: () => void;
   /** Begin close (set open=false); keeps mount for leave animation. */
   onDismiss: () => void;
+  inWatchlist: boolean;
   lists: CustomListSummary[];
   listMembership: Record<string, boolean>;
   pending: boolean;
   error: string | null;
+  onToggleWatchlist: () => void;
   onToggleList: (list: CustomListSummary) => void;
   /** After create on this title page — parent prepends + may add the title. */
   onListCreated: (list: CustomListSummary) => void;
 }
 
-/** Add-to-list overlay for title-page library actions (lazy-loaded). */
+function membershipRowClass(checked: boolean, pending: boolean): string {
+  return [
+    'flex cursor-pointer items-center gap-3 px-2 py-2.5 -mx-2 rounded-[var(--radius-sm)] transition-colors',
+    'has-[:focus-visible]:outline has-[:focus-visible]:outline-2',
+    'has-[:focus-visible]:outline-offset-2',
+    'has-[:focus-visible]:outline-[var(--color-focus)]',
+    checked
+      ? 'bg-[var(--color-accent-soft)]'
+      : pending
+        ? ''
+        : 'hover:bg-[var(--color-surface)]/40',
+    pending ? 'opacity-60' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** Save overlay for title-page bookmark: Watchlist first, then custom lists. */
 export function LibraryAddToListSheet({
   open,
   onClose,
   onDismiss,
+  inWatchlist,
   lists,
   listMembership,
   pending,
   error,
+  onToggleWatchlist,
   onToggleList,
   onListCreated,
 }: LibraryAddToListSheetProps) {
@@ -80,7 +101,7 @@ export function LibraryAddToListSheet({
   return (
     <CollectionSheet
       open={open}
-      title={mode === 'create' ? 'Create a list' : 'Add to list'}
+      title={mode === 'create' ? 'Create a list' : 'Save to lists'}
       onClose={onClose}
       onDismiss={onDismiss}
     >
@@ -107,55 +128,58 @@ export function LibraryAddToListSheet({
         </>
       ) : (
         <>
+          <ul className="space-y-1">
+            <li>
+              <label className={membershipRowClass(inWatchlist, pending)}>
+                <input
+                  type="checkbox"
+                  className="sr-only"
+                  checked={inWatchlist}
+                  disabled={pending}
+                  onChange={() => {
+                    onToggleWatchlist();
+                  }}
+                />
+                <span className="min-w-0 flex-1 font-medium text-foreground">
+                  Watchlist
+                </span>
+                {inWatchlist ? (
+                  <MembershipMarkIcon className="shrink-0 text-[var(--color-accent)]" />
+                ) : null}
+              </label>
+            </li>
+            {lists.map((list) => {
+              const checked = Boolean(listMembership[list.id]);
+              const isNewList = list.id === focusCreatedListId;
+              return (
+                <li key={list.id}>
+                  <label className={membershipRowClass(checked, pending)}>
+                    <input
+                      ref={isNewList ? newListCheckboxRef : undefined}
+                      type="checkbox"
+                      className="sr-only"
+                      checked={checked}
+                      disabled={pending}
+                      onChange={() => {
+                        onToggleList(list);
+                      }}
+                    />
+                    <ListTitleWithVisibility
+                      title={list.title}
+                      visibility={list.visibility}
+                      className="min-w-0 flex-1 font-medium text-foreground"
+                    />
+                    {checked ? (
+                      <MembershipMarkIcon className="shrink-0 text-[var(--color-accent)]" />
+                    ) : null}
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
           {lists.length === 0 ? (
-            <p className="text-muted">No custom lists yet.</p>
-          ) : (
-            <ul className="space-y-1">
-              {lists.map((list) => {
-                const checked = Boolean(listMembership[list.id]);
-                const isNewList = list.id === focusCreatedListId;
-                return (
-                  <li key={list.id}>
-                    <label
-                      className={[
-                        'flex cursor-pointer items-center gap-3 px-2 py-2.5 -mx-2 rounded-[var(--radius-sm)] transition-colors',
-                        'has-[:focus-visible]:outline has-[:focus-visible]:outline-2',
-                        'has-[:focus-visible]:outline-offset-2',
-                        'has-[:focus-visible]:outline-[var(--color-focus)]',
-                        checked
-                          ? 'bg-[var(--color-accent-soft)]'
-                          : pending
-                            ? ''
-                            : 'hover:bg-[var(--color-surface)]/40',
-                        pending ? 'opacity-60' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                    >
-                      <input
-                        ref={isNewList ? newListCheckboxRef : undefined}
-                        type="checkbox"
-                        className="sr-only"
-                        checked={checked}
-                        disabled={pending}
-                        onChange={() => {
-                          onToggleList(list);
-                        }}
-                      />
-                      <ListTitleWithVisibility
-                        title={list.title}
-                        visibility={list.visibility}
-                        className="min-w-0 flex-1 font-medium text-foreground"
-                      />
-                      {checked ? (
-                        <MembershipMarkIcon className="shrink-0 text-[var(--color-accent)]" />
-                      ) : null}
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+            <p className="mt-3 text-muted">No custom lists yet.</p>
+          ) : null}
           {error ? (
             <p className="mt-3 text-sm text-[var(--color-danger)]" role="alert">
               {error}

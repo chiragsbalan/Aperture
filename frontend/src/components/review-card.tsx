@@ -13,6 +13,7 @@ import {
   toLibraryContentType,
   type LibraryContentType,
 } from '@/lib/library';
+import { useActivityFocusGlow } from '@/lib/activity-focus-glow';
 import { formatIsoMonthYear } from '@/lib/iso_date';
 import { formatReviewScore, type TitleReview } from '@/lib/reviews';
 
@@ -126,6 +127,8 @@ export function ReviewCard({
   votePending = false,
   titleKind,
   contentId,
+  focusCommentId = null,
+  focusReview = false,
   onReveal,
   onVote,
   onCommentCountChange,
@@ -138,6 +141,8 @@ export function ReviewCard({
   votePending?: boolean;
   titleKind?: LibraryContentType;
   contentId?: string;
+  focusCommentId?: string | null;
+  focusReview?: boolean;
   onReveal: (id: string) => void;
   onVote: (id: string, next: 1 | -1 | null) => void;
   onCommentCountChange?: (id: string, next: number) => void;
@@ -166,6 +171,16 @@ export function ReviewCard({
     commentCountRef.current = next;
     setCommentCount(next);
   }, [review.comment_count]);
+
+  useEffect(() => {
+    if (focusCommentId != null && focusCommentId !== '') {
+      setCommentsOpen(true);
+    }
+  }, [focusCommentId]);
+
+  const glow = useActivityFocusGlow(
+    focusReview && (focusCommentId == null || focusCommentId === ''),
+  );
 
   function handleLike() {
     onVote(review.id, liked ? null : 1);
@@ -237,7 +252,10 @@ export function ReviewCard({
   );
 
   return (
-    <article className="min-w-0">
+    <article
+      id={`review-${review.id}`}
+      className={glow ? 'activity-focus-glow min-w-0' : 'min-w-0'}
+    >
       <div className="flex gap-3">
         {showPoster && content != null ? (
           <div className="w-16 shrink-0 overflow-hidden sm:w-20">
@@ -324,6 +342,7 @@ export function ReviewCard({
             setCommentCount(next);
             onCommentCountChange?.(review.id, next);
           }}
+          focusCommentId={focusCommentId}
         />
       ) : null}
     </article>

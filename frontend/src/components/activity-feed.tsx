@@ -7,6 +7,8 @@ import { ProfileAvatar } from '@/components/profile-avatar';
 import { StarRating } from '@/components/star-rating';
 import { TitleTextLink } from '@/components/title-text-link';
 import {
+  activityDestination,
+  activityLine,
   activityPersonName,
   type ActivityEvent,
   type ActivityPerson,
@@ -18,7 +20,7 @@ interface ActivityFeedProps {
 }
 
 const PERSON_LINK =
-  'underline decoration-[var(--color-border)] underline-offset-4 hover:decoration-accent';
+  'relative z-10 underline decoration-[var(--color-border)] underline-offset-4 hover:decoration-accent';
 
 function formatOccurredAt(iso: string): string {
   const date = new Date(iso);
@@ -58,7 +60,11 @@ function TitleName({ content }: { content: ActivityEvent['content'] }) {
     return <>a title</>;
   }
   return (
-    <TitleTextLink contentId={content.id} kind={content.type}>
+    <TitleTextLink
+      contentId={content.id}
+      kind={content.type}
+      className="relative z-10"
+    >
       {content.title}
     </TitleTextLink>
   );
@@ -183,15 +189,23 @@ export function ActivityFeed({ items, showActor }: ActivityFeedProps) {
     <ul className="divide-y divide-[var(--color-border)]">
       {items.map((item) => {
         const when = formatOccurredAt(item.occurred_at);
+        const destination = activityDestination(item);
         return (
           <li
             key={item.id}
-            className="flex gap-3 py-4 sm:items-baseline sm:gap-4"
+            className="relative flex gap-3 py-4 sm:items-baseline sm:gap-4"
           >
+            {destination != null ? (
+              <Link
+                href={destination}
+                className="absolute inset-0 z-0"
+                aria-label={activityLine(item, { showActor })}
+              />
+            ) : null}
             {showActor ? (
               <Link
                 href={`/u/${encodeURIComponent(item.actor.username)}`}
-                className="mt-0.5 shrink-0 sm:mt-0"
+                className="relative z-10 mt-0.5 shrink-0 sm:mt-0"
                 aria-label={activityPersonName(item.actor)}
               >
                 <ProfileAvatar

@@ -307,6 +307,8 @@ class ActivityEventItem(BaseModel):
     watched_at: str | None = None
     contains_spoilers: bool = False
     review_entry_id: uuid.UUID | None = None
+    comment_id: uuid.UUID | None = None
+    comment_parent_id: uuid.UUID | None = None
 
 
 class ActivityPageResponse(BaseModel):

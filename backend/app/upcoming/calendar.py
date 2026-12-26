@@ -56,6 +56,10 @@ class AssembledTitle:
     tba: bool
     omit: bool
     via_person_id: UUID | None = None
+    via_person_name: str | None = None
+    via_person_job: str | None = None
+    via_person_department: str | None = None
+    via_person_credit_kind: str | None = None
 
     @property
     def merge_key(self) -> str:
